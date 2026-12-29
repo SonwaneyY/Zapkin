@@ -113,16 +113,17 @@
     if (p.gone) return;
     g.save(); g.translate(x, ground); g.scale(k, k); g.translate(0, p.y); Zapkin.draw(g, { ...p, level, mood }); g.restore();
   }
-  // He pops in alone, then steps aside and his name slides out from behind him
-  function lockup(t, a, cx, ground) {
-    const k = 9, wide = 23 * k, size = 200, pop = spring(span(t, a, a + 0.7)), move = inOut(span(t, a + 0.7, a + 1.3));
-    if (pop <= 0) return;
+  // He pops in alone, then steps aside and his name slides out from behind him. close slides it back in.
+  function lockup(t, a, cx, ground, o = {}) {
+    const { close = 0, icon = true } = o, k = 9, wide = 23 * k, size = 200, pop = spring(span(t, a, a + 0.7)), move = inOut(span(t, a + 0.7, a + 1.3)), open = move * (1 - close);
     font(size, 700, -0.04); const tw = g.measureText('Zapkin').width, gap = 46, total = wide + gap + tw, ix = mix(cx, cx - total / 2 + wide / 2, move);
-    if (move > 0) {
+    if (pop <= 0) return { ix };
+    if (open > 0) {
       g.save(); g.beginPath(); g.rect(ix + wide / 2 + 6, ground - 400, W, 600); g.clip();
-      g.globalAlpha *= out(move); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Zapkin', cx - total / 2 + wide + gap - tw * 0.3 * (1 - move), ground - 68); g.restore();
+      g.globalAlpha *= out(open); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Zapkin', cx - total / 2 + wide + gap - tw * 0.5 * (1 - open), ground - 68); g.restore();
     }
-    g.save(); g.translate(ix, ground - 140); g.scale(pop, pop); g.translate(0, 140); g.scale(k, k); Zapkin.draw(g, { ...Zapkin.idle(t, 'happy', false), level: 100, mood: 'happy' }); g.restore();
+    if (icon) { g.save(); g.translate(ix, ground - 140); g.scale(pop, pop); g.translate(0, 140); g.scale(k, k); Zapkin.draw(g, { ...Zapkin.idle(t, 'happy', false), level: 100, mood: 'happy' }); g.restore(); }
+    return { ix };
   }
   function pill(text, cx, cy, t, a) {
     const p = spring(span(t, a, a + 0.6)); if (p <= 0) return;
@@ -137,69 +138,109 @@
     pill('github.com/SonwaneyY/Zapkin', cx, 820, t, a + 1.5);
   }
   const bolt = (x, y, s, color) => { g.fillStyle = color; g.beginPath(); for (const [px, py] of [[1.5, -8], [-4.5, 1.2], [-0.6, 1.2], [-1.8, 8], [4.5, -1.6], [0.5, -1.6]]) g.lineTo(x + px * s, y + py * s); g.fill(); };
-  const LINES = {
-    low: "I'm running low. Time to find the charger.", near: 'Almost there, buddy.', full: 'Fully charged. Unplug now.',
-    over: "I've been full for a while. Please unplug me.", thanks: 'Much better. Nice one.',
-  };
 
-  // ---------- Film one: the story, one battery level at a time ----------
-  const CARD = { x: 1020, y: 190, w: 720, h: 700, r: 36 };
+  // ---------- Film one: the story of one charge ----------
+  const CARD = { x: 1020, y: 190, w: 720, h: 700, r: 36 }, HOT = ['#3a1030', '#7a1634', '#b3203c'];
+  const SAYS = { // his own words, from windows/reminder.cs
+    low: 'About 40 minutes left on this charge.', plugged: 'Nice one. Thanks, buddy.', near: 'Almost there, buddy.', full: 'Fully charged. Unplug now.',
+    over: ["I'm full, buddy. You can unplug me.", "I've been full for a while. Please unplug me.", 'This is wearing me out. Unplug me.', "You're shortening my life. Unplug me now."],
+    phew: 'Phew. Thanks for coming back, buddy.',
+  };
   const STORY = {
-    length: 29.6,
-    glow: [[7.1, 'pulse'], [9.8, 'stop'], [12.0, 'pulse'], [17.0, 'stop'], [19.1, 'pulse'], [21.7, 'stop']],
+    length: 30.6,
+    glow: [[4.0, 'pulse'], [6.9, 'stop'], [10.2, 'pulse'], [14.8, 'stop'], [15.9, 'pulse'], [18.3, 'pulse'], [20.0, 'pulse'], [21.7, 'pulse'], [24.0, 'stop']],
     draw(t) {
-      const cam = track(t, 0, [2.95, 3.75, W], [23.9, 24.65, 2 * W]);
-      g.save(); g.translate(-cam, 0);
-      if (cam < W) { // his name
-        lockup(t, 0.2, W / 2, 610);
+      // Charging fills the whole frame like a battery. Later it empties through a hole that opens at the card.
+      const fill = inOut(span(t, 8.9, 10.25)), hole = inOut(span(t, 15.0, 15.8));
+      if (fill > 0 && hole < 1) {
+        const top = H + 40 - (H + 110) * fill;
+        g.save(); if (hole > 0) { g.beginPath(); g.rect(0, 0, W, H); g.moveTo(1380 + 1500 * hole, 540); g.arc(1380, 540, 1500 * hole, 0, Math.PI * 2, true); g.clip(); }
+        g.fillStyle = ORANGE; g.beginPath(); g.moveTo(0, H);
+        for (let x = 0; x <= W; x += 40) g.lineTo(x, top + (1 - fill) * (24 * Math.sin(x / 210 + t * 5) + 10 * Math.sin(x / 90 - t * 7)));
+        g.lineTo(W, H); g.fill(); g.restore();
+      }
+      // His name, which closes up again as he walks off to work
+      if (t < 3.6) {
+        this.from = lockup(t, 0.2, W / 2, 610, { close: inOut(span(t, 2.9, 3.3)), icon: t < 2.95 }).ix;
         line('A tiny battery that looks after *your* battery.', W / 2, 740, 50, t, 1.45, 2.75, { weight: 500, align: 'center', lag: 0.045 });
       }
-      if (cam > 0 && cam < 2 * W) { g.save(); g.translate(W, 0); this.stage(t); g.restore(); }
-      if (cam > W) {
-        g.save(); g.translate(2 * W, 0);
-        line("That's *all* he does.", W / 2, 585, 140, t, 24.35, 26.2, { weight: 700, align: 'center' });
-        ending(t, 26.5, W / 2); g.restore();
-      }
-      g.restore();
+      // The camera steps closer each time he is ignored, and springs back when the charger comes out
+      const p1 = out5(span(t, 18.3, 18.75)), p2 = out5(span(t, 20.0, 20.45)), p3 = out5(span(t, 21.7, 22.15)), back = spring(span(t, 23.9, 24.8));
+      const hit = t - 12.9, bump = hit > 0 ? 1 + 0.045 * Math.exp(-7 * hit) * Math.cos(13 * hit) : 1;
+      const z = (1 + (0.3 * p1 + 0.35 * p2 + 0.35 * p3) * (1 - back)) * bump, f = clamp(z - 1), turn = (0.014 * p1 - 0.03 * p2 + 0.034 * p3) * (1 - back), shake = t > 21.9 && t < 24.2 ? 3 * (1 - back) : 0;
+      g.save(); g.translate(W / 2 + shake * Math.sin(t * 61), H / 2 + shake * Math.cos(t * 53)); g.rotate(turn); g.scale(z, z); g.translate(-mix(W / 2, 1380, f), -mix(H / 2, 528, f));
+      this.stage(t); g.restore();
+      ending(t, 27.4, W / 2);
     },
     stage(t) {
-      const { x, y, w, h, r } = CARD, mid = x + w / 2, floor = y + h, k = 10.5, tip = floor - TALL * k - 26;
-      // The card he lives in. Its color follows the battery.
-      const color = shade(t, LILAC, [6.5, 7.0, NIGHT], [10.5, 11.0, DEEP], [17.45, 17.95, NIGHT], [21.6, 22.0, LILAC]);
-      const pop = spring(span(t, 3.3, 4.0));
-      g.save(); g.globalAlpha = out(span(t, 3.3, 3.55)); g.translate(mid, y + h / 2); g.scale(mix(0.88, 1, pop), mix(0.88, 1, pop)); g.translate(-mid, -y - h / 2);
-      slab(x, y, w, h, r, color);
-      g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
-      if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, x, floor - 330, 330, 330); // the corner glow, as on the real screen
-      const visits = [ // start, leave, hop, level, mood
-        [3.75, 5.1, 1e9, 50, 'happy'], [7.1, 9.8, 1e9, 20, 'meh'],
-        [12.0, 17.0, 14.9, track(t, 95, [14.2, 14.9, 100]), t < 14.9 ? 'beam' : 'bliss'], [19.1, 23.4, 21.75, 100, t < 21.7 ? 'worried' : 'happy'],
-      ];
-      for (const [a, leave, hop, level, mood] of visits) if (t > a && t < leave + 0.6) zapkin(mid, floor, k, pose(t - a, mood, leave - a, hop - a), level, mood);
-      g.restore();
-      const wide = { wide: 540, left: x + 40, right: x + w - 40 };
-      say(LINES.low, mid, tip, t, 7.95, 9.65, wide); say(LINES.near, mid, tip, t, 12.85, 14.3, wide); say(LINES.full, mid, tip, t, 15.0, 16.85, wide);
-      say(LINES.over, mid, tip, t, 19.95, 21.55, wide); say(LINES.thanks, mid, tip, t, 21.8, 23.25, wide);
-      // The label above the card, typed in
-      const [from, label] = t < 10.3 ? [3.7, 'On battery'] : t < 21.6 ? [10.3, 'Charging'] : [21.6, 'Unplugged'];
-      font(36, 600, -0.01); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      if (t > from) { if (label === 'Charging') bolt(x + 16, y - 36, 1.9, PURPLE); g.fillStyle = PURPLE; g.fillText(label.slice(0, Math.floor((t - from) * 34)), x + (label === 'Charging' ? 36 : 4), y - 24); }
-      g.restore();
+      const into = t - 7.36, outOf = t - 24.35, shove = (into > 0 ? -14 * Math.exp(-9 * into) * Math.cos(16 * into) : 0) + (outOf > 0 ? 12 * Math.exp(-8 * outOf) * Math.cos(15 * outOf) : 0);
+      const { y, w, h, r } = CARD, x = CARD.x + shove, mid = x + w / 2, floor = y + h, k = 10.5, tip = floor - TALL * k - 26;
+      const warm = t > 9.6 && t < 15.35, accent = warm ? '#5b2fb3' : PURPLE;
+      const color = shade(t, NIGHT, [8.9, 9.6, DEEP], [15.0, 15.6, NIGHT], [18.3, 18.6, HOT[0]], [20.0, 20.3, HOT[1]], [21.7, 22.0, HOT[2]], [24.3, 24.8, LILAC]);
+      const grow = spring(span(t, 3.25, 3.95)) * (1 - inn(span(t, 27.0, 27.4)));
+      if (grow > 0) {
+        g.save(); g.translate(mid, y + h / 2); g.scale(grow, grow); g.translate(-mid, -y - h / 2);
+        // The charger: it goes into the side of the card, and comes out again
+        const away = t < 12 ? 260 * (1 - out5(span(t, 7.1, 7.38))) : 320 * inn(span(t, 24.3, 24.62));
+        if (away < 319) {
+          const px = CARD.x + w + away, py = y + h * 0.7;
+          g.strokeStyle = NIGHT; g.lineWidth = 13; g.lineCap = 'round'; g.beginPath(); g.moveTo(px + 60, py); g.bezierCurveTo(px + 170, py, px + 130, py + 150, px + 330, py + 150); g.stroke();
+          g.fillStyle = '#b9b3c4'; for (const dy of [-13, 6]) { g.beginPath(); g.roundRect(px - 22, py + dy, 26, 7, 3); g.fill(); }
+          g.fillStyle = NIGHT; g.beginPath(); g.roundRect(px, py - 27, 76, 54, 13); g.fill();
+        }
+        slab(x, y, w, h, r, color);
+        g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
+        if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, x, floor - 330, 330, 330); // the corner glow, as on the real screen
+        const step = t < 18.3 ? 0 : t < 20.0 ? 1 : t < 21.7 ? 2 : t < 24.5 ? 3 : 4;
+        const visits = [ // seconds since he came, seen from, leaves, hops, level, mood
+          [0.95, 3.95, 8.8, 7.55, 20, t < 7.5 ? 'meh' : 'happy'],
+          [10.2, 10.2, 14.8, 12.9, track(t, 95, [12.4, 12.9, 100]), t < 12.9 ? 'beam' : 'bliss'],
+          [15.9, 15.9, 26.7, [1e9, 18.3, 20.0, 21.7, 24.55][step], 100, ['meh', 'worried', 'cross', 'panic', 'happy'][step]],
+        ];
+        for (const [a, seen, leave, hop, level, mood] of visits) if (t >= seen && t < leave + 0.6) zapkin(mid, floor, k, pose(t - a, mood, leave - a, hop - a), level, mood);
+        g.restore();
+        // How long he has been full
+        const chip = out(span(t, 16.0, 16.3)) * (1 - out(span(t, 24.0, 24.3)));
+        if (chip > 0) {
+          g.save(); g.globalAlpha *= chip; g.fillStyle = 'rgba(255, 255, 255, 0.16)'; g.beginPath(); g.roundRect(mid - 172, y + 108, 344, 58, 29); g.fill();
+          font(28, 600, 0); g.fillStyle = WHITE; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Full for', mid - 140, y + 147);
+          const nw = roll(track(t, 5, [18.3, 18.6, 10], [20.0, 20.3, 15], [21.7, 22.0, 20]), mid - 30, y + 147, 28, WHITE, 700); font(28, 600, 0); g.textAlign = 'left'; g.fillText('minutes', mid - 22 + nw, y + 147); g.restore();
+        }
+        const wide = { wide: 540, left: x + 40, right: x + w - 40 }, says = (text, a, b) => say(text, mid, tip, t, a, b, wide);
+        says(SAYS.low, 4.3, 6.85); says(SAYS.plugged, 7.6, 8.7); says(SAYS.near, 11.05, 12.35); says(SAYS.full, 13.0, 14.7);
+        says(SAYS.over[0], 16.7, 18.2); says(SAYS.over[1], 18.45, 19.9); says(SAYS.over[2], 20.15, 21.6); says(SAYS.over[3], 21.85, 23.8); says(SAYS.phew, 24.85, 26.6);
+        // The label above the card, typed in
+        const [from, label] = t < 7.35 ? [3.8, 'On battery'] : t < 24.4 ? [7.35, 'Charging'] : [24.4, 'Unplugged'];
+        font(36, 600, -0.01); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+        if (t > from) { if (label === 'Charging') bolt(x + 16, y - 36, 1.9, warm ? INK : PURPLE); g.fillStyle = warm ? INK : PURPLE; g.fillText(label.slice(0, Math.floor((t - from) * 34)), x + (label === 'Charging' ? 36 : 4), y - 24); }
+        g.restore();
+      }
+      // He walks from his name to the card, draining on the way
+      if (t >= 2.95 && t < 3.95) {
+        const m = inOut(span(t, 3.0, 3.9)), mood = t < 3.45 ? 'happy' : 'meh';
+        zapkin(mix(this.from, mid, m), mix(610, floor, m), mix(9, k, m), { y: 0, ...Zapkin.idle(t + 2.05, mood, false), slosh: 0.2 * Math.sin((t - 2.95) * 11) * (1 - m) }, track(t, 100, [2.95, 3.9, 20]), mood);
+      }
 
-      // The big number, then the timer
+      // The big number: the charge, then the minutes he has been left full
       const bx = 180, by = 560, size = 250, slide = (p, q) => size * 1.15 * (1 - p) - size * 1.15 * q;
       g.save(); g.beginPath(); g.rect(bx - 30, by - size * 0.88, 830, size * 1.14); g.clip();
-      const gone = inn(span(t, 17.3, 17.6));
-      if (gone < 1) {
-        g.save(); g.translate(0, slide(out5(span(t, 3.4, 4.05)), gone));
-        const nw = roll(track(t, 50, [5.5, 6.9, 20], [10.4, 11.9, 95], [14.2, 14.9, 100]), bx, by, size, INK);
-        font(size * 0.56, 600, 0); g.fillStyle = PURPLE; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('%', bx + nw + 12, by - size * 0.3); g.restore();
+      const gone = inn(span(t, 15.0, 15.3));
+      if (t > 3.0 && gone < 1) {
+        g.save(); g.translate(0, slide(out5(span(t, 3.05, 3.7)), gone));
+        const nw = roll(track(t, 100, [2.95, 3.9, 20], [8.9, 10.25, 95], [12.4, 12.9, 100]), bx, by, size, INK);
+        font(size * 0.56, 600, 0); g.fillStyle = accent; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('%', bx + nw + 12, by - size * 0.3); g.restore();
       }
-      if (t > 17.55) { g.save(); g.translate(0, slide(out5(span(t, 17.55, 18.2)), 0)); clock(track(t, 0, [17.8, 19.0, 300]), bx, by, size, INK); g.restore(); }
+      const off = inn(span(t, 24.4, 24.7));
+      if (t > 15.25 && off < 1) {
+        g.save(); g.translate(0, slide(out5(span(t, 15.25, 15.9)), off));
+        const nw = roll(track(t, 5, [18.3, 18.6, 10], [20.0, 20.3, 15], [21.7, 22.0, 20]), bx, by, size, INK);
+        font(size * 0.34, 600, -0.02); g.fillStyle = accent; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('min', bx + nw + 22, by); g.restore();
+      }
       g.restore();
-      const note = (text, a, b) => line(text, bx + 6, by + 104, 52, t, a, b, { weight: 500, lag: 0.05 });
-      note('Plenty left. He stays *hidden.*', 3.75, 6.95); note('Running low. He *speaks up.*', 7.15, 10.3); note('Almost full. A *heads-up.*', 10.55, 14.55);
-      note('Full. Time to *unplug.*', 14.9, 17.3); note('*Five minutes* later.', 17.6, 18.95); note("Still plugged in? He's *back.*", 19.15, 21.5); note("Unplugged. He's *gone.*", 21.7, 23.9);
+      const note = (first, second, a, b) => { for (const [i, text] of [first, second].entries()) line(text, bx + 6, by + 100 + i * 64, 52, t, a + i * 0.14, b, { weight: 500, lag: 0.05, accent }); };
+      note('A tiny nudge', "when you're running *low.*", 4.0, 8.75); note('A tiny heads-up', "when you're nearly *full.*", 10.4, 12.4); note('A tiny reminder', 'to *unplug.*', 12.95, 14.95);
+      note('A tiny bit of nagging', "if you *don't.*", 15.5, 24.35);
+      line('Unplug on time.', bx, 500, 68, t, 24.8, 26.9, { weight: 700 }); line('Your battery *lasts longer.*', bx, 592, 68, t, 24.95, 26.9, { weight: 700 });
     },
   };
 
@@ -275,7 +316,7 @@
       if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, x, floor - 250, 250, 250); // the corner glow, bottom left
       g.restore();
       const wide = { size: 32, wide: 400, left: x + 30, right: right - 30 };
-      say(LINES.full, zx, tip, t, 5.1, 7.15, wide); say(LINES.over, zx, tip, t, 10.7, 13.15, wide); say(LINES.thanks, zx, tip, t, 13.45, 15.15, wide);
+      say(SAYS.full, zx, tip, t, 5.1, 7.15, wide); say(SAYS.over[0], zx, tip, t, 10.7, 13.15, wide); say('There we go. Thanks, buddy.', zx, tip, t, 13.45, 15.15, wide);
     },
   };
 
