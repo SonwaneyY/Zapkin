@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Zapkin: the film</title>
+<title>Zapkin: the films</title>
 <style>
   html, body { height: 100%; margin: 0; background: #000; }
   canvas#film { display: block; width: 100vw; height: 100vh; object-fit: contain; }
@@ -12,174 +12,289 @@
 <canvas id="film" width="1920" height="1080"></canvas>
 <script src="zapkin.js"></script><script src="siri-glow.js"></script>
 <script>
-  // The film: one canvas, 1920 by 1080, drawn from a fixed timeline so every frame comes out the same each time.
-  // Open this page to watch it. design/film.mjs calls film.frame() once for each frame to write the video.
-  const W = 1920, H = 1080, CX = W / 2, FLOOR = 800, S = 8, FPS = 60, LENGTH = 29.5;
-  const BACK = '#0b0b0d', WHITE = '#ffffff', ORANGE = '#ffb431', PAPER = '#ffffff', INK = '#18181b';
-  const UI = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
+  // Two films on one canvas, 1920 by 1080. Open this page to watch the story; add ?cut=zoom for the pull-back from the battery icon.
+  // Every picture is a function of the time alone, so each frame is drawn a few times a moment apart and averaged: fast moves blur as on film.
+  // design/film.mjs calls film.frame() once for each frame to write the video.
+  const W = 1920, H = 1080, FPS = 60, SHUTTER = 0.6;
+  const PAPER = '#f3efe8', INK = '#1d1326', NIGHT = '#24122e', PURPLE = '#7a4fc0', DEEP = '#6a3fbe', ORANGE = '#ffb431', LILAC = '#e7dcfa', CREAM = '#fff6e6', WHITE = '#ffffff';
+  const FONT = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
   const { TALL } = Zapkin;
-  const canvas = document.getElementById('film'), g = canvas.getContext('2d');
+  const query = new URLSearchParams(location.search), rendering = query.has('render'), SAMPLES = rendering ? 5 : 1;
+  const canvas = document.getElementById('film'), screen_ = canvas.getContext('2d');
+  const sheet = document.createElement('canvas'); sheet.width = W; sheet.height = H; const g = sheet.getContext('2d');
+  const glowCanvas = document.createElement('canvas'), glow = new SiriGlow(glowCanvas);
+
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
   const span = (t, a, b) => clamp((t - a) / (b - a));
-  const out = (t) => 1 - (1 - t) ** 3, inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
-  // 0 before a, eases to 1 by b, stays, eases back to 0 between c and d
-  const seen = (t, a, b, c = 1e9, d = 1e9) => out(span(t, a, b)) * (1 - out(span(t, c, d)));
+  const out = (t) => 1 - (1 - t) ** 3, out5 = (t) => 1 - (1 - t) ** 5, inn = (t) => t ** 3, inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  const spring = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.5 * t) * Math.cos(9 * t)); // goes a little too far, then comes back
+  const settle = (t) => 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2;
+  // A value that rests, then moves to each new value between two times
+  const track = (t, v, ...moves) => { for (const [a, b, to] of moves) { if (t >= b) v = to; else { if (t > a) v = mix(v, to, inOut(span(t, a, b))); break; } } return v; };
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const blend = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(mix(v, B[i], t)).toString(16).padStart(2, '0')).join(''); };
+  const shade = (t, c, ...moves) => { for (const [a, b, to] of moves) { if (t >= b) c = to; else { if (t > a) c = blend(c, to, inOut(span(t, a, b))); break; } } return c; };
+  const font = (size, weight = 600, tight = -0.03) => { g.font = `${weight} ${size}px ${FONT}`; g.letterSpacing = (size * tight).toFixed(2) + 'px'; };
 
-  // What happens when, in seconds
-  const T = {
-    intro: 0.3, introOut: 3.4, toStage: [3.5, 4.4], meter: 4.0, sink: [4.9, 5.5],
-    drain: [5.6, 7.1], low: 7.2, lowLeave: 10.7,
-    plug: 11.4, charge: [11.5, 13.1], near: 13.2, top: [15.9, 16.5], fullLeave: 18.6,
-    later: [19.3, 19.8, 20.5, 20.9], over: 21.0, unplug: 24.4,
-    end: 26.9,
-  };
+  // One line of big type. Each word rises out of its own slot and leaves through the top of it. *Stars* mark the accent words.
+  function line(text, x, y, size, t, a, b = 1e9, o = {}) {
+    if (t < a || t > b + 0.6) return;
+    const { weight = 600, align = 'left', color = INK, accent = PURPLE, lag = 0.07 } = o;
+    font(size, weight);
+    let lit = false;
+    const words = text.split(' ').map((w) => { if (w.startsWith('*')) lit = true; const word = { s: w.replaceAll('*', ''), lit }; if (w.endsWith('*')) lit = false; return word; });
+    const gap = size * 0.25, widths = words.map((w) => g.measureText(w.s).width), total = widths.reduce((p, c) => p + c, 0) + gap * (words.length - 1);
+    let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+    g.save(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    words.forEach((w, i) => {
+      const p = out5(span(t, a + i * lag, a + i * lag + 0.6)), q = inn(span(t, b + i * 0.03, b + i * 0.03 + 0.28));
+      if (p > 0 && q < 1) {
+        g.save(); g.beginPath(); g.rect(cx - size * 0.12, y - size * 0.95, widths[i] + size * 0.24, size * 1.26); g.clip();
+        g.fillStyle = w.lit ? accent : color; g.fillText(w.s, cx, y + size * 1.3 * (1 - p) - size * 1.25 * q); g.restore();
+      }
+      cx += widths[i] + gap;
+    });
+    g.restore();
+  }
+  // A whole number whose digits roll to the next one. x is its left edge; it gives back its width.
+  function roll(v, x, y, size, color, weight = 700) {
+    font(size, weight, 0);
+    const cell = g.measureText('0').width * 0.97, h = size * 1.02, lo = Math.floor(v + 1e-6), e = inOut(clamp(v - lo)), n = String(lo + 1).length, a = String(lo).padStart(n, ' '), b = String(lo + 1);
+    const width = cell * (n - 1 + (a[0] === ' ' ? e : 1));
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = color;
+    for (let i = 0; i < n; i++) {
+      const cx = x + width - cell * (n - i) + cell / 2;
+      g.save(); g.beginPath(); g.rect(cx - cell / 2 - 2, y - size * 0.84, cell + 4, size * 1.08); g.clip();
+      if (a[i] === b[i]) g.fillText(a[i], cx, y); else { if (a[i] !== ' ') g.fillText(a[i], cx, y - h * e); g.fillText(b[i], cx, y + h * (1 - e)); }
+      g.restore();
+    }
+    g.restore(); return width;
+  }
+  // Minutes and seconds in fixed slots, so the number does not shake as it counts
+  function clock(seconds, x, y, size, color, weight = 700) {
+    font(size, weight, 0);
+    const s = Math.floor(seconds), text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, cell = g.measureText('0').width * 0.97;
+    g.save(); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = color; let cx = x;
+    for (const c of text) { const w = c === ':' ? cell * 0.5 : cell; g.fillText(c, cx + w / 2, c === ':' ? y - size * 0.06 : y); cx += w; }
+    g.restore(); return cx - x;
+  }
+  // A rounded slab of color with a soft shadow
+  function slab(x, y, w, h, r, color) {
+    g.save(); g.shadowColor = 'rgba(36, 18, 46, 0.24)'; g.shadowBlur = 90; g.shadowOffsetY = 36;
+    g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); g.restore();
+  }
+  // What he says. The tip of the tail sits at x, tip and the bubble pops out of it.
+  function say(text, x, tip, t, a, b, o = {}) {
+    if (t < a || t > b + 0.25) return;
+    const { size = 38, wide = 560, left = -1e9, right = 1e9 } = o;
+    font(size, 500, -0.015);
+    const wrap = (max) => { const rows = []; let now = ''; for (const w of text.split(' ')) { const next = now ? now + ' ' + w : w; if (g.measureText(next).width > max && now) { rows.push(now); now = w; } else now = next; } rows.push(now); return rows; };
+    let lines = wrap(wide); for (let max = wide - 10; max > wide * 0.5; max -= 10) { const rows = wrap(max); if (rows.length > lines.length) break; lines = rows; } // same number of lines, as even as they go
+    const tw = Math.max(...lines.map((l) => g.measureText(l).width)), padX = size * 0.85, padY = size * 0.66, lh = size * 1.3, bw = tw + padX * 2, bh = padY * 2 + size + (lines.length - 1) * lh, tail = size * 0.42;
+    const bx = clamp(x - bw / 2, left, right - bw), q = span(t, b, b + 0.18), s = spring(span(t, a, a + 0.55)) * (1 - 0.12 * q);
+    g.save(); g.globalAlpha *= out(span(t, a, a + 0.12)) * (1 - q); g.translate(x, tip); g.scale(s, s); g.translate(-x, -tip);
+    g.shadowColor = 'rgba(20, 8, 40, 0.28)'; g.shadowBlur = size; g.shadowOffsetY = size * 0.35; g.fillStyle = WHITE;
+    g.beginPath(); g.roundRect(bx, tip - tail - bh, bw, bh, size * 0.66); g.moveTo(x - tail, tip - tail - 1); g.lineTo(x, tip); g.lineTo(x + tail, tip - tail - 1); g.fill();
+    g.shadowColor = 'transparent'; g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    lines.forEach((l, i) => g.fillText(l, bx + padX, tip - tail - bh + padY + size * 0.84 + i * lh));
+    g.restore();
+  }
+  // One visit as a function of the seconds since it began: up to his eyes, a look each way, all the way out; later a hop, and back down.
+  function pose(e, mood, leave = 1e9, hop = 1e9) {
+    const p = { y: 0, look: [0, 0], ...Zapkin.idle(e, mood, false) }, u = e * 1.25, peek = 11.6, ramp = (a, b) => inOut(span(u, a, b));
+    if (u < 1) { p.y = mix(TALL + 2, peek, out(span(u, 0, 0.3))); p.lean = 0; }
+    else if (u < 1.35) p.y = peek * (1 - settle(span(u, 1, 1.35)));
+    p.look = [-ramp(0.3, 0.4) + 2 * ramp(0.6, 0.72) - ramp(0.93, 1.03), 0];
+    if (e > hop && e < hop + 1) { const h = e - hop, s = Math.abs(Math.sin(h * 6.283)), fade = 1 - h; p.y -= 4.5 * s * fade; p.squeeze = 1 + 0.1 * (s - 0.5) * fade; }
+    if (e > leave) { const x = e - leave; p.open = 1 - span(x, 0, 0.12); p.lean = 0; p.y = (TALL + 2) * inOut(span(x, 0.05, 0.5)); p.gone = x > 0.5; }
+    return p;
+  }
+  function zapkin(x, ground, k, p, level, mood) {
+    if (p.gone) return;
+    g.save(); g.translate(x, ground); g.scale(k, k); g.translate(0, p.y); Zapkin.draw(g, { ...p, level, mood }); g.restore();
+  }
+  // He pops in alone, then steps aside and his name slides out from behind him
+  function lockup(t, a, cx, ground) {
+    const k = 9, wide = 23 * k, size = 200, pop = spring(span(t, a, a + 0.7)), move = inOut(span(t, a + 0.7, a + 1.3));
+    if (pop <= 0) return;
+    font(size, 700, -0.04); const tw = g.measureText('Zapkin').width, gap = 46, total = wide + gap + tw, ix = mix(cx, cx - total / 2 + wide / 2, move);
+    if (move > 0) {
+      g.save(); g.beginPath(); g.rect(ix + wide / 2 + 6, ground - 400, W, 600); g.clip();
+      g.globalAlpha *= out(move); g.fillStyle = INK; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Zapkin', cx - total / 2 + wide + gap - tw * 0.3 * (1 - move), ground - 68); g.restore();
+    }
+    g.save(); g.translate(ix, ground - 140); g.scale(pop, pop); g.translate(0, 140); g.scale(k, k); Zapkin.draw(g, { ...Zapkin.idle(t, 'happy', false), level: 100, mood: 'happy' }); g.restore();
+  }
+  function pill(text, cx, cy, t, a) {
+    const p = spring(span(t, a, a + 0.6)); if (p <= 0) return;
+    font(36, 600, -0.01); const w = g.measureText(text).width + 76, h = 76;
+    g.save(); g.globalAlpha *= out(span(t, a, a + 0.15)); g.translate(cx, cy + 30 * (1 - p)); g.scale(mix(0.9, 1, p), mix(0.9, 1, p));
+    g.fillStyle = NIGHT; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, h / 2); g.fill();
+    g.fillStyle = WHITE; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 0, 1); g.restore();
+  }
+  function ending(t, a, cx) {
+    lockup(t, a, cx, 600);
+    line('Free and open source, for Windows and Mac.', cx, 720, 44, t, a + 1.0, 1e9, { weight: 500, align: 'center', color: 'rgba(29, 19, 38, 0.62)', lag: 0.035 });
+    pill('github.com/SonwaneyY/Zapkin', cx, 820, t, a + 1.5);
+  }
+  const bolt = (x, y, s, color) => { g.fillStyle = color; g.beginPath(); for (const [px, py] of [[1.5, -8], [-4.5, 1.2], [-0.6, 1.2], [-1.8, 8], [4.5, -1.6], [0.5, -1.6]]) g.lineTo(x + px * s, y + py * s); g.fill(); };
   const LINES = {
     low: "I'm running low. Time to find the charger.", near: 'Almost there, buddy.', full: 'Fully charged. Unplug now.',
     over: "I've been full for a while. Please unplug me.", thanks: 'Much better. Nice one.',
   };
 
-  // Text that swaps with a quick close and open instead of a jump
-  class Swap {
-    constructor(speed) { this.text = ''; this.next = null; this.a = 0; this.speed = speed; }
-    set(text) { if (text === this.text && this.next === null) return; this.next = text; }
-    step(dt) {
-      if (this.next !== null) { this.a -= dt * this.speed * 1.6; if (this.a <= 0) { this.a = 0; this.text = this.next; this.next = null; } }
-      else if (this.text) this.a = Math.min(1, this.a + dt * this.speed);
+  // ---------- Film one: the story, one battery level at a time ----------
+  const CARD = { x: 1020, y: 190, w: 720, h: 700, r: 36 };
+  const STORY = {
+    length: 29.6,
+    glow: [[7.1, 'pulse'], [9.8, 'stop'], [12.0, 'pulse'], [17.0, 'stop'], [19.1, 'pulse'], [21.7, 'stop']],
+    draw(t) {
+      const cam = track(t, 0, [2.95, 3.75, W], [23.9, 24.65, 2 * W]);
+      g.save(); g.translate(-cam, 0);
+      if (cam < W) { // his name
+        lockup(t, 0.2, W / 2, 610);
+        line('A tiny battery that looks after *your* battery.', W / 2, 740, 50, t, 1.45, 2.75, { weight: 500, align: 'center', lag: 0.045 });
+      }
+      if (cam > 0 && cam < 2 * W) { g.save(); g.translate(W, 0); this.stage(t); g.restore(); }
+      if (cam > W) {
+        g.save(); g.translate(2 * W, 0);
+        line("That's *all* he does.", W / 2, 585, 140, t, 24.35, 26.2, { weight: 700, align: 'center' });
+        ending(t, 26.5, W / 2); g.restore();
+      }
+      g.restore();
+    },
+    stage(t) {
+      const { x, y, w, h, r } = CARD, mid = x + w / 2, floor = y + h, k = 10.5, tip = floor - TALL * k - 26;
+      // The card he lives in. Its color follows the battery.
+      const color = shade(t, LILAC, [6.5, 7.0, NIGHT], [10.5, 11.0, DEEP], [17.45, 17.95, NIGHT], [21.6, 22.0, LILAC]);
+      const pop = spring(span(t, 3.3, 4.0));
+      g.save(); g.globalAlpha = out(span(t, 3.3, 3.55)); g.translate(mid, y + h / 2); g.scale(mix(0.88, 1, pop), mix(0.88, 1, pop)); g.translate(-mid, -y - h / 2);
+      slab(x, y, w, h, r, color);
+      g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
+      if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, x, floor - 330, 330, 330); // the corner glow, as on the real screen
+      const visits = [ // start, leave, hop, level, mood
+        [3.75, 5.1, 1e9, 50, 'happy'], [7.1, 9.8, 1e9, 20, 'meh'],
+        [12.0, 17.0, 14.9, track(t, 95, [14.2, 14.9, 100]), t < 14.9 ? 'beam' : 'bliss'], [19.1, 23.4, 21.75, 100, t < 21.7 ? 'worried' : 'happy'],
+      ];
+      for (const [a, leave, hop, level, mood] of visits) if (t > a && t < leave + 0.6) zapkin(mid, floor, k, pose(t - a, mood, leave - a, hop - a), level, mood);
+      g.restore();
+      const wide = { wide: 540, left: x + 40, right: x + w - 40 };
+      say(LINES.low, mid, tip, t, 7.95, 9.65, wide); say(LINES.near, mid, tip, t, 12.85, 14.3, wide); say(LINES.full, mid, tip, t, 15.0, 16.85, wide);
+      say(LINES.over, mid, tip, t, 19.95, 21.55, wide); say(LINES.thanks, mid, tip, t, 21.8, 23.25, wide);
+      // The label above the card, typed in
+      const [from, label] = t < 10.3 ? [3.7, 'On battery'] : t < 21.6 ? [10.3, 'Charging'] : [21.6, 'Unplugged'];
+      font(36, 600, -0.01); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      if (t > from) { if (label === 'Charging') bolt(x + 16, y - 36, 1.9, PURPLE); g.fillStyle = PURPLE; g.fillText(label.slice(0, Math.floor((t - from) * 34)), x + (label === 'Charging' ? 36 : 4), y - 24); }
+      g.restore();
+
+      // The big number, then the timer
+      const bx = 180, by = 560, size = 250, slide = (p, q) => size * 1.15 * (1 - p) - size * 1.15 * q;
+      g.save(); g.beginPath(); g.rect(bx - 30, by - size * 0.88, 830, size * 1.14); g.clip();
+      const gone = inn(span(t, 17.3, 17.6));
+      if (gone < 1) {
+        g.save(); g.translate(0, slide(out5(span(t, 3.4, 4.05)), gone));
+        const nw = roll(track(t, 50, [5.5, 6.9, 20], [10.4, 11.9, 95], [14.2, 14.9, 100]), bx, by, size, INK);
+        font(size * 0.56, 600, 0); g.fillStyle = PURPLE; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('%', bx + nw + 12, by - size * 0.3); g.restore();
+      }
+      if (t > 17.55) { g.save(); g.translate(0, slide(out5(span(t, 17.55, 18.2)), 0)); clock(track(t, 0, [17.8, 19.0, 300]), bx, by, size, INK); g.restore(); }
+      g.restore();
+      const note = (text, a, b) => line(text, bx + 6, by + 104, 52, t, a, b, { weight: 500, lag: 0.05 });
+      note('Plenty left. He stays *hidden.*', 3.75, 6.95); note('Running low. He *speaks up.*', 7.15, 10.3); note('Almost full. A *heads-up.*', 10.55, 14.55);
+      note('Full. Time to *unplug.*', 14.9, 17.3); note('*Five minutes* later.', 17.6, 18.95); note("Still plugged in? He's *back.*", 19.15, 21.5); note("Unplugged. He's *gone.*", 21.7, 23.9);
+    },
+  };
+
+  // ---------- Film two: start on the battery icon, pull back to the screen ----------
+  const SCR = { x: 330, y: 290, w: 1260, h: 710, r: 30 }, BAR = 52, GROUND = SCR.y + SCR.h - BAR, TRAY = GROUND + BAR / 2;
+  const ZOOM = {
+    length: 21.8,
+    glow: [[4.3, 'pulse'], [7.3, 'stop'], [9.9, 'pulse'], [13.3, 'stop']],
+    draw(t) {
+      // The camera: close on the tray, creeping in, then back to the whole picture
+      const pull = inOut(span(t, 3.05, 4.4)), z = Math.exp(mix(Math.log(mix(6.2, 6.9, span(t, 0, 3.05))), 0, pull));
+      const fx = mix(1400, W / 2, pull), fy = mix(SCR.y + SCR.h - H / 2 / z, H / 2, pull), away = inn(span(t, 15.9, 16.6));
+      g.save(); g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-fx, -fy);
+      if (away < 1) { g.save(); g.translate(0, 1000 * away); this.desk(t); g.restore(); }
+      g.restore();
+      const head = (text, a, b) => line(text, W / 2, 200, 108, t, a, b, { weight: 700, align: 'center' });
+      head('Fully *charged.*', 4.0, 7.6); head('Five minutes *later.*', 7.85, 9.65); head('*Still* plugged in.', 9.9, 13.05); head('Charger *unplugged.*', 13.3, 15.75);
+      line('He only shows up when it *matters.*', W / 2, 580, 104, t, 16.3, 18.3, { weight: 700, align: 'center' });
+      ending(t, 18.6, W / 2);
+      if (t < 0.4) { g.fillStyle = NIGHT; g.globalAlpha = 1 - out(span(t, 0, 0.4)); g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    },
+    desk(t) {
+      const { x, y, w, h, r } = SCR, right = x + w, floor = y + h, level = track(t, 95, [0.7, 1.0, 96], [1.15, 1.45, 97], [1.6, 1.9, 98], [2.05, 2.35, 99], [2.5, 2.8, 100]);
+      slab(x, y, w, h, r, '#2c1657');
+      g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
+      // Wallpaper in his own colors
+      let paint = g.createLinearGradient(x, y, right, floor); paint.addColorStop(0, '#7d50e2'); paint.addColorStop(1, '#3a1b8c'); g.fillStyle = paint; g.fillRect(x, y, w, h);
+      for (const [cx, cy, rad, c] of [[right - 230, y + 170, 600, 'rgba(255, 180, 49, 0.8)'], [x + 170, floor - 60, 520, 'rgba(190, 160, 255, 0.55)'], [right - 200, floor + 40, 460, 'rgba(255, 95, 160, 0.42)']]) {
+        paint = g.createRadialGradient(cx, cy, 0, cx, cy, rad); paint.addColorStop(0, c); paint.addColorStop(1, 'rgba(0, 0, 0, 0)'); g.fillStyle = paint; g.fillRect(x, y, w, h);
+      }
+      // One window, so it reads as a desktop
+      g.fillStyle = 'rgba(255, 255, 255, 0.13)'; g.beginPath(); g.roundRect(x + 90, y + 76, 600, 410, 18); g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.3)'; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(x + 118 + i * 22, y + 102, 6, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(255, 255, 255, 0.34)'; g.beginPath(); g.roundRect(x + 124, y + 150, 250, 22, 11); g.fill();
+      g.fillStyle = 'rgba(255, 255, 255, 0.17)'; [470, 520, 400, 500, 330].forEach((len, i) => { g.beginPath(); g.roundRect(x + 124, y + 208 + i * 44, len, 14, 7); g.fill(); });
+
+      // He comes up behind the taskbar, next to the battery
+      const zx = 1386, k = 7, tip = GROUND - TALL * k - 16;
+      g.save(); g.beginPath(); g.rect(x, y, w, h - BAR); g.clip();
+      if (t > 4.3 && t < 7.9) zapkin(zx, GROUND, k, pose(t - 4.3, 'bliss', 3.0), 100, 'bliss');
+      if (t > 9.9 && t < 15.9) { const mood = t < 13.3 ? 'worried' : 'happy'; zapkin(zx, GROUND, k, pose(t - 9.9, mood, 5.4, 3.45), 100, mood); }
+      g.restore();
+      // Five minutes pass
+      const wait = out(span(t, 7.85, 8.25)) * (1 - out(span(t, 9.5, 9.85)));
+      if (wait > 0) {
+        const cx = x + w / 2, cy = y + (h - BAR) / 2, done = inOut(span(t, 8.1, 9.4));
+        g.save(); g.globalAlpha = wait; g.fillStyle = 'rgba(22, 8, 44, 0.5)'; g.fillRect(x, y, w, h - BAR);
+        g.lineWidth = 14; g.lineCap = 'round'; g.strokeStyle = 'rgba(255, 255, 255, 0.2)'; g.beginPath(); g.arc(cx, cy, 130, 0, 7); g.stroke();
+        g.strokeStyle = ORANGE; g.beginPath(); g.arc(cx, cy, 130, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.001, done)); g.stroke();
+        font(80, 700, 0); const tw = g.measureText('0').width * 0.97 * 3.5; clock(300 * done, cx - tw / 2, cy + 28, 80, WHITE); g.restore();
+      }
+      // Taskbar
+      g.fillStyle = 'rgba(18, 8, 34, 0.86)'; g.fillRect(x, GROUND, w, BAR);
+      const apps = ['rgba(255,255,255,0.9)', '#a88be0', '#ffb431', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.28)'];
+      apps.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + w / 2 - 111 + i * 38, TRAY - 14, 28, 28, 8); g.fill(); });
+      g.save(); g.translate(-36, 0); // the tray sits in from the corner, so the close-up never reaches the card's round corner
+      g.strokeStyle = g.fillStyle = 'rgba(255, 255, 255, 0.9)'; g.lineCap = 'round';
+      g.lineWidth = 2; for (const rad of [5, 10, 15]) { g.beginPath(); g.arc(1326, TRAY + 8, rad, -Math.PI * 0.75, -Math.PI * 0.25); g.stroke(); } g.beginPath(); g.arc(1326, TRAY + 8, 1.6, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(1352, TRAY - 3.5); g.lineTo(1357, TRAY - 3.5); g.lineTo(1363, TRAY - 8.5); g.lineTo(1363, TRAY + 8.5); g.lineTo(1357, TRAY + 3.5); g.lineTo(1352, TRAY + 3.5); g.fill();
+      g.beginPath(); g.arc(1364, TRAY, 6.5, -0.85, 0.85); g.stroke();
+      // The charger: there until it is pulled out
+      const pulled = span(t, 13.2, 13.6); if (pulled < 1) { g.save(); g.globalAlpha = 1 - pulled; bolt(1392, TRAY + 26 * inn(pulled), 1.05, blend(WHITE, ORANGE, out(span(t, 2.75, 3.0)))); g.restore(); }
+      // The battery icon. It jumps when it fills.
+      const since = t - 2.8, bump = since > 0 ? 1 + 0.26 * Math.exp(-6 * since) * Math.cos(13 * since) : 1, full = out(span(t, 2.75, 3.0)), ring = out(span(since, 0, 0.7));
+      g.save(); g.translate(1422, TRAY); g.scale(bump, bump);
+      g.strokeStyle = WHITE; g.lineWidth = 2; g.beginPath(); g.roundRect(-16, -8.5, 30, 17, 4.5); g.stroke(); g.fillStyle = WHITE; g.beginPath(); g.roundRect(15.5, -3, 2.6, 6, 1.2); g.fill();
+      g.fillStyle = blend(WHITE, ORANGE, full); g.beginPath(); g.roundRect(-13, -5.5, mix(15, 24, span(level, 95, 100)), 11, 2.2); g.fill();
+      if (since > 0 && since < 0.7) { g.globalAlpha = 1 - ring; g.strokeStyle = ORANGE; g.lineWidth = 2.5 * (1 - ring) + 0.01; g.beginPath(); g.roundRect(-16 - 26 * ring, -8.5 - 18 * ring, 30 + 52 * ring, 17 + 36 * ring, 4.5 + 16 * ring); g.stroke(); }
+      g.restore();
+      const nw = roll(level, 1452, TRAY + 7, 20, WHITE, 600); font(20, 600, 0); g.fillStyle = WHITE; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('%', 1452 + nw + 1, TRAY + 7);
+      const minute = Math.floor(track(t, 30, [0.7, 2.8, 35], [8.1, 9.4, 40])); font(19, 500, 0); g.fillStyle = 'rgba(255, 255, 255, 0.92)'; g.textAlign = 'right'; g.fillText(`14:${minute}`, right - 30, TRAY + 7);
+      g.restore();
+      if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, x, floor - 250, 250, 250); // the corner glow, bottom left
+      g.restore();
+      const wide = { size: 32, wide: 400, left: x + 30, right: right - 30 };
+      say(LINES.full, zx, tip, t, 5.1, 7.15, wide); say(LINES.over, zx, tip, t, 10.7, 13.15, wide); say(LINES.thanks, zx, tip, t, 13.45, 15.15, wide);
+    },
+  };
+
+  const cut = query.get('cut') === 'zoom' ? ZOOM : STORY, frames = Math.round(FPS * cut.length);
+  let n = 0, fired = 0;
+  // The glow keeps its own time, so it is stepped once for each frame and shared by the pictures that are averaged
+  function show(t) {
+    while (fired < cut.glow.length && t >= cut.glow[fired][0]) glow[cut.glow[fired++][1]]();
+    glow.step(1 / FPS);
+    for (let i = 0; i < SAMPLES; i++) {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+      cut.draw(Math.max(0, t + (i / SAMPLES - 0.5) * SHUTTER / FPS));
+      screen_.globalAlpha = 1 / (i + 1); screen_.drawImage(sheet, 0, 0);
     }
   }
-
-  let t = 0, level = 50, fired = {};
-  const bubble = new Swap(6), status = new Swap(5);
-  const glowCanvas = document.createElement('canvas'), glow = new SiriGlow(glowCanvas);
-  const show = new Zapkin.Show({
-    say: () => {}, ack: () => {}, slain: () => {}, cut: () => {}, bump: () => {}, done: () => {},
-    hush: () => { bubble.set(''); glow.stop(); },
-  });
-  const once = (name, at, run) => { if (t >= at && !fired[name]) { fired[name] = true; run(); } };
-  const leave = () => { if (show.phase === 'hold' || show.phase === 'enter') show.up = 99; };
-  const tween = (from, to, [a, b]) => mix(from, to, inOut(span(t, a, b)));
-
-  function advance(dt) {
-    t += dt;
-    // Battery level
-    if (t < T.charge[0]) level = tween(50, 20, T.drain);
-    else if (t < T.top[0]) level = tween(20, 95, T.charge);
-    else level = tween(95, 100, T.top);
-
-    once('status', T.meter, () => status.set('On battery'));
-    once('low', T.low, () => { show.play('windows', 20, 'meh'); glow.pulse(); });
-    once('lowSay', T.low + 1.3, () => bubble.set(LINES.low));
-    once('lowLeave', T.lowLeave, leave);
-    once('plug', T.plug, () => status.set('Charging'));
-    once('near', T.near, () => { show.play('windows', 95, 'beam'); glow.pulse(); });
-    once('nearSay', T.near + 1.3, () => bubble.set(LINES.near));
-    once('full', T.top[1], () => { show.mood = 'bliss'; bubble.set(LINES.full); });
-    once('fullLeave', T.fullLeave, leave);
-    once('later', T.later[0], () => status.set('Still plugged in'));
-    once('over', T.over, () => { show.play('windows', 100, 'worried'); glow.pulse(); });
-    once('overSay', T.over + 1.3, () => bubble.set(LINES.over));
-    once('unplug', T.unplug, () => { status.set('Unplugged'); show.acknowledge(); bubble.set(LINES.thanks); glow.stop(); });
-
-    if (show.phase !== 'hidden') { show.level = Math.round(level); show.step(dt); }
-    bubble.step(dt); status.step(dt); glow.step(dt);
-    paint();
-  }
-
-  const font = (weight, size) => { g.font = `${weight} ${size}px ${UI}`; };
-  function words(text, x, y, weight, size, alpha, align = 'center', color = WHITE) {
-    if (alpha <= 0) return;
-    g.save(); g.globalAlpha = alpha; font(weight, size); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y); g.restore();
-  }
-  // Him, standing at x, y (the ground), k screen pixels to one of his units
-  function zapkin(x, y, k, pose, alpha = 1) {
-    if (alpha <= 0) return;
-    g.save(); g.globalAlpha = alpha; g.translate(x, y); g.scale(k, k); Zapkin.draw(g, pose); g.restore();
-  }
-  function meter(alpha) {
-    if (alpha <= 0) return;
-    const bw = 170, bh = 76, y = 170, shown = Math.round(level);
-    font(600, 76); const tw = g.measureText('100%').width, total = bw + 14 + 30 + tw, x = CX - total / 2;
-    g.save(); g.globalAlpha = alpha;
-    g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(x, y - bh / 2, bw, bh, 22); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(x + bw + 6, y - 14, 8, 28, 4); g.fill();
-    g.fillStyle = ORANGE; g.beginPath(); g.roundRect(x + 11, y - bh / 2 + 11, Math.max(14, (bw - 22) * level / 100), bh - 22, 12); g.fill();
-    g.fillStyle = WHITE; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(shown + '%', x + total, y + 2);
-    g.restore();
-    // The bolt, while the charger is in
-    const bolt = seen(t, T.plug, T.plug + 0.4, T.unplug, T.unplug + 0.3) * alpha;
-    if (bolt > 0) {
-      g.save(); g.globalAlpha = bolt; g.translate(x - 58, y); g.scale(mix(0.6, 1, bolt), mix(0.6, 1, bolt)); g.fillStyle = ORANGE;
-      g.beginPath(); g.moveTo(8, -34); g.lineTo(-18, 6); g.lineTo(-2, 6); g.lineTo(-8, 34); g.lineTo(18, -6); g.lineTo(2, -6); g.closePath(); g.fill(); g.restore();
-    }
-    words(status.text, CX, y + 86, 500, 34, 0.62 * status.a * alpha);
-  }
-
-  function speech() {
-    if (bubble.a <= 0 || !bubble.text) return;
-    font(600, 40);
-    let lines = [bubble.text];
-    if (g.measureText(bubble.text).width > 600) { // two lines of about the same length
-      const parts = bubble.text.split(' '); let best = 1, gap = 1e9;
-      for (let i = 1; i < parts.length; i++) { const d = Math.abs(g.measureText(parts.slice(0, i).join(' ')).width - g.measureText(parts.slice(i).join(' ')).width); if (d < gap) { gap = d; best = i; } }
-      lines = [parts.slice(0, best).join(' '), parts.slice(best).join(' ')];
-    }
-    const tw = Math.max(...lines.map((l) => g.measureText(l).width)), lh = 54, bw = tw + 72, bh = lines.length * lh + 44, bottom = FLOOR - TALL * S - 44;
-    const a = out(bubble.a), k = mix(0.94, 1, a);
-    g.save(); g.globalAlpha = a; g.translate(CX, bottom + 16); g.scale(k, k); g.translate(0, -16);
-    g.fillStyle = PAPER; g.beginPath(); g.roundRect(-bw / 2, -bh, bw, bh, 28); g.fill();
-    g.beginPath(); g.moveTo(-16, -1); g.lineTo(16, -1); g.lineTo(0, 16); g.closePath(); g.fill();
-    g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
-    lines.forEach((l, i) => g.fillText(l, 0, -bh + 22 + lh / 2 + i * lh + 1));
-    g.restore();
-  }
-
-  function paint() {
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = BACK; g.fillRect(0, 0, W, H);
-    const calm = { ...Zapkin.idle(t, undefined, false), level: 50, mood: undefined };
-
-    // Opening: his name
-    const intro = seen(t, T.intro + 0.4, T.intro + 1.0, T.introOut, T.introOut + 0.45), move = inOut(span(t, ...T.toStage));
-    words('introducing', CX, 330 + 18 * (1 - seen(t, T.intro, T.intro + 0.6)), 500, 42, 0.6 * seen(t, T.intro, T.intro + 0.6, T.introOut, T.introOut + 0.4));
-    font(700, 168); const tw = g.measureText('Zapkin').width, left = CX - (161 + 56 + tw) / 2;
-    words('Zapkin', left + 161 + 56, 512 + 22 * (1 - out(span(t, T.intro + 0.4, T.intro + 1.0))), 700, 168, intro, 'left');
-    words('tells you when to plug in, and when to unplug.', CX, 730 + 18 * (1 - seen(t, T.intro + 1.1, T.intro + 1.7)), 500, 42, 0.6 * seen(t, T.intro + 1.1, T.intro + 1.7, T.introOut, T.introOut + 0.4));
-
-    // The stage: battery on top, the line he comes up from
-    const stage = seen(t, T.meter, T.meter + 0.6, T.end - 0.5, T.end);
-    meter(stage);
-    g.save(); g.globalAlpha = 0.16 * stage; g.strokeStyle = WHITE; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(CX - 300, FLOOR + 1.5); g.lineTo(CX + 300, FLOOR + 1.5); g.stroke(); g.restore();
-
-    g.save(); g.beginPath(); g.rect(0, 0, W, FLOOR); g.clip();
-    // He walks from the title to the stage, then sinks out of sight
-    if (t < T.sink[1]) {
-      const sink = (TALL + 2) * inOut(span(t, ...T.sink)), k = mix(7, S, move);
-      g.save(); g.translate(0, sink * S); zapkin(mix(left + 80.5, CX, move), mix(620, FLOOR, move), k, calm, out(span(t, T.intro + 0.3, T.intro + 0.8))); g.restore();
-    }
-    if (show.phase !== 'hidden') { g.save(); g.translate(CX, FLOOR); g.scale(S, S); show.paint(g); g.restore(); }
-    g.restore();
-    speech();
-
-    // "5 minutes later"
-    const later = seen(t, ...T.later);
-    words('5 minutes later', CX, 620 + 16 * (1 - out(span(t, T.later[0], T.later[1]))), 600, 72, later);
-
-    // Closing card
-    const end = seen(t, T.end, T.end + 0.6), rise = 20 * (1 - end);
-    if (end > 0) {
-      zapkin(left + 80.5, 560 + rise, 7, { ...Zapkin.idle(t, 'happy', false), level: 100, mood: 'happy' }, end);
-      words('Zapkin', left + 161 + 56, 452 + rise, 700, 168, end, 'left');
-      words('Free and open source, for Windows and Mac', CX, 670 + rise, 500, 42, 0.8 * seen(t, T.end + 0.3, T.end + 0.9));
-      words('github.com/SonwaneyY/Zapkin', CX, 740 + rise, 500, 36, 0.5 * seen(t, T.end + 0.5, T.end + 1.1));
-    }
-
-    // The glow in the charging corner, bottom left, as on the real screen
-    if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, 0, H - 390, 390, 390);
-  }
-
-  window.film = { FPS, LENGTH, frames: Math.round(FPS * LENGTH), frame() { advance(1 / FPS); return canvas.toDataURL('image/png'); } };
-  if (!new URLSearchParams(location.search).has('render')) {
-    let last = performance.now();
-    const loop = (now) => { advance(Math.min(0.05, (now - last) / 1000)); last = now; if (t > LENGTH + 1) { t = 0; fired = {}; level = 50; bubble.text = status.text = ''; bubble.a = status.a = 0; } requestAnimationFrame(loop); };
+  window.film = { FPS, LENGTH: cut.length, frames, frame() { show(n++ / FPS); return canvas.toDataURL('image/png'); }, still(t) { show(t); return canvas.toDataURL('image/png'); } };
+  if (!rendering) {
+    let start = performance.now();
+    const loop = (now) => { let t = (now - start) / 1000; if (t > cut.length + 1) { start = now; t = 0; fired = 0; } show(t); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
   }
 </script>

@@ -1,8 +1,8 @@
 // Writes the film to a video: asks the page for each frame and hands it to ffmpeg.
 //   npm install puppeteer-core   (once, anywhere above this folder; needs Chrome and ffmpeg)
 //   node design/film.mjs design/film.html docs/zapkin.mp4
+//   node design/film.mjs design/film.html docs/zapkin-zoom.mp4 cut=zoom
 //   node design/film.mjs design/film-desk.html docs/zapkin-screen.mp4
-//   node design/film.mjs design/film-desk.html docs/zapkin-zoom.mp4 cut=zoom
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
