@@ -1,0 +1,143 @@
+# Builds the Windows installer and the Mac app, and checks that each one starts.
+# A tag such as v1.0.0 also puts both files on the Releases page.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: cmd
+        run: |
+          call windows\build.cmd
+          if errorlevel 1 exit /b 1
+          if not exist "%GITHUB_WORKSPACE%\Zapkin Setup.exe" exit /b 1
+
+      - name: Install it and check that it starts
+        shell: pwsh
+        run: |
+          $setup = Join-Path $PWD 'Zapkin Setup.exe'
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Zapkin\Zapkin.exe'
+
+          $install = Start-Process $setup -ArgumentList '--install' -PassThru
+          if (-not $install.WaitForExit(60000)) { $install.Kill(); throw 'The installer did not finish in 60 seconds.' }
+          if ($install.ExitCode -ne 0) { throw "The installer ended with code $($install.ExitCode)." }
+          if (-not (Test-Path $app)) { throw "The installer did not write $app." }
+
+          # The installer starts the app, which opens its settings window
+          Start-Sleep -Seconds 10
+          $running = Get-Process Zapkin -ErrorAction SilentlyContinue
+          if (-not $running) { throw 'Zapkin is not running 10 seconds after the install.' }
+          "Running: process $($running.Id), window '$($running.MainWindowTitle)'"
+
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          $drawing = [System.Drawing.Graphics]::FromImage($picture)
+          $drawing.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $picture.Save((Join-Path $PWD 'windows-start.png'))
+
+          $remove = Start-Process $app -ArgumentList '--uninstall' -PassThru
+          if (-not $remove.WaitForExit(60000)) { $remove.Kill(); throw 'The uninstall did not finish in 60 seconds.' }
+          # Removal waits for the running copy to close, and the app file goes a moment after that
+          foreach ($try in 1..30) { if (-not (Get-Process Zapkin -ErrorAction SilentlyContinue) -and -not (Test-Path $app)) { break }; Start-Sleep -Seconds 1 }
+          if (Get-Process Zapkin -ErrorAction SilentlyContinue) { throw 'Zapkin still runs after the uninstall.' }
+          if (Test-Path $app) { throw 'The uninstall left the app file behind.' }
+          'Installed, started and removed.'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zapkin-Windows
+          path: Zapkin Setup.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-start-screenshot
+          path: windows-start.png
+          if-no-files-found: ignore
+
+  mac:
+    name: Mac app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          bash mac/build.sh
+          test -f Zapkin.dmg
+
+      - name: Install it and check that it starts
+        run: |
+          hdiutil attach Zapkin.dmg -nobrowse -readonly -mountpoint "$RUNNER_TEMP/zapkin"
+          cp -R "$RUNNER_TEMP/zapkin/Zapkin.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/zapkin"
+
+          program=/Applications/Zapkin.app/Contents/MacOS/Zapkin
+          codesign --verify --strict /Applications/Zapkin.app
+          parts="$(lipo -archs "$program")"
+          echo "Built for: $parts"
+          [[ "$parts" == *arm64* && "$parts" == *x86_64* ]]
+
+          open /Applications/Zapkin.app
+          sleep 10
+          pgrep -x Zapkin || { echo "Zapkin is not running 10 seconds after opening it."; exit 1; }
+          screencapture -x mac-start.png || true
+          pkill -x Zapkin
+          sleep 2
+
+          # The Intel half, through Rosetta
+          softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
+          arch -x86_64 "$program" &
+          intel=$!
+          sleep 10
+          kill -0 "$intel" || { echo "The Intel half stopped within 10 seconds."; exit 1; }
+          kill "$intel"
+          echo "Started on Apple silicon and on Intel."
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zapkin-Mac
+          path: Zapkin.dmg
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-start-screenshot
+          path: mac-start.png
+          if-no-files-found: ignore
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Zapkin-*
+          merge-multiple: true
+      - name: Put both files on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv "Zapkin Setup.exe" Zapkin-Setup.exe
+          gh release create "$GITHUB_REF_NAME" Zapkin-Setup.exe Zapkin.dmg --repo "$GITHUB_REPOSITORY" --title "Zapkin ${GITHUB_REF_NAME#v}" --generate-notes

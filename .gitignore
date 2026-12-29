@@ -1,0 +1,11 @@
+# Built by windows\build.cmd and mac/build.sh. Downloads are on the Releases page.
+Zapkin Setup.exe
+Zapkin.dmg
+
+# Kept on this computer only: earlier script versions, rejected sketches, drafts
+archive/
+drafts/
+
+.claude/
+.impeccable/
+.DS_Store

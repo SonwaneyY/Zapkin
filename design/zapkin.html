@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zapkin: every state</title>
+<style>
+  :root { --ease: cubic-bezier(.23, 1, .32, 1); --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 14px/1.45 var(--ui); overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  .desk { position: fixed; inset: 0; overflow: hidden; --bar: 48px; --wall: #24424a; --hill1: #2f555c; --hill2: #1c353d; --text: #182226; --soft: #55646a; --line: #d6dcdd; --tint: #e7ecec; --barbg: #14262c; --bartext: #f2f6f6; background: var(--wall); }
+  .desk[data-wall="light"] { --wall: #dfe8e4; --hill1: #cddbd6; --hill2: #bccec9; --barbg: #f3f7f6; --bartext: #1a2629; }
+  .desk[data-os="mac"] { --bar: 30px; }
+  .hills { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bar { position: absolute; left: 0; right: 0; height: var(--bar); z-index: 6; display: flex; align-items: center; padding: 0 16px; background: var(--barbg); color: var(--bartext); }
+  .desk[data-os="windows"] .bar { bottom: 0; justify-content: center; } .desk[data-os="mac"] .bar { top: 0; font-size: 13px; }
+  .apps { display: flex; gap: 8px; } .apps i { width: 26px; height: 26px; border-radius: 6px; background: currentColor; opacity: .18; } .apps i:first-child { opacity: .5; }
+  .menus { display: flex; gap: 16px; } .menus b { font-weight: 700; }
+  .desk[data-os="windows"] .menus, .desk[data-os="mac"] .apps { display: none; }
+  .tray { position: absolute; right: 16px; display: flex; align-items: center; gap: 14px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cell { display: flex; align-items: center; gap: 6px; } .cell.bump { animation: bump .3s var(--ease); }
+  @keyframes bump { 30% { transform: scale(1.12, .9); } 65% { transform: scale(.97, 1.04); } }
+
+  .win { position: absolute; z-index: 2; left: 50%; width: min(960px, calc(100% - 32px)); transform: translateX(-50%); background: #f6f7f7; color: var(--text); border-radius: 10px; box-shadow: 0 18px 50px #0006, 0 0 0 1px #0002; max-height: calc(100% - var(--bar) - 150px); overflow: auto; }
+  .desk[data-os="windows"] .win { top: 16px; } .desk[data-os="mac"] .win { bottom: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: space-between; padding: 10px 14px; }
+  .group { display: flex; gap: 8px; flex-wrap: wrap; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0; }
+  .seg { display: inline-flex; background: var(--tint); border-radius: 8px; padding: 3px; }
+  .seg button { border: 0; background: none; border-radius: 6px; padding: 6px 11px; min-height: 32px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px #0003; font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+  .card { border: 0; background: none; padding: 16px 6px 12px; cursor: pointer; border-right: 1px solid var(--line); box-shadow: inset 0 0 0 var(--text); transition: box-shadow .18s var(--ease); }
+  .card:last-child { border: 0; } .card canvas { display: block; margin: 0 auto 8px; width: 84px; height: 84px; } .card b { font-weight: 600; } .card span { display: block; color: var(--soft); }
+  .card[aria-pressed="true"] { background: var(--tint); box-shadow: inset 0 -3px 0 var(--text); }
+  .note { margin: 0; flex: 1 1 240px; color: var(--soft); max-width: 64ch; }
+  .go { background: var(--text); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; min-height: 40px; min-width: 172px; font-weight: 600; cursor: pointer; transition: transform .14s var(--ease); } .go:active { transform: scale(.97); }
+  @media (hover: hover) { .card:hover { background: var(--tint); } .go:hover { background: #2c3c42; } }
+  :focus-visible { outline: 3px solid #1f7ae0; outline-offset: -3px; }
+
+  .stage { position: absolute; z-index: 5; left: 0; right: 0; overflow: hidden; pointer-events: none; }
+  .desk[data-os="windows"] .stage { top: 0; bottom: var(--bar); } .desk[data-os="mac"] .stage { top: var(--bar); bottom: 0; }
+  #actor { position: absolute; } .desk[data-os="windows"] #actor { bottom: 0; } .desk[data-os="mac"] #actor { top: 0; }
+  .hit { position: absolute; border: 0; padding: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+  .say { position: absolute; width: max-content; max-width: 216px; text-wrap: balance; padding: 8px 12px 9px; border-radius: 12px; background: var(--paper); color: var(--ink); font: 600 13px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; box-shadow: 0 0 0 1px var(--edge); opacity: 0; transform: scale(.96); transition: opacity .12s var(--ease), transform .12s var(--ease); }
+  .desk { --paper: #1f1f22; --ink: #fff; --edge: #ffffff24; } .desk[data-wall="light"] { --paper: #fff; --ink: #18181b; --edge: #0000001f; }
+  .say.open { opacity: 1; transform: none; transition-duration: .2s; }
+  .say::after { content: ""; position: absolute; background: var(--paper); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .desk[data-os="windows"] .say { transform-origin: calc(100% - var(--tail)) 100%; } .desk[data-os="mac"] .say { transform-origin: 100% 17px; }
+  .desk[data-os="windows"] .say::after { width: 12px; height: 6px; bottom: -6px; right: calc(var(--tail) - 6px); }
+  .desk[data-os="mac"] .say::after { width: 6px; height: 12px; right: -6px; top: 11px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .glow { position: absolute; left: 0; bottom: 0; z-index: 7; pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (max-width: 720px) { .cards { grid-template-columns: repeat(8, 112px); overflow-x: auto; } }
+  @media (prefers-reduced-motion: reduce) { .cell.bump { animation: none; } .say { transform: none; } }
+</style>
+</head>
+<body>
+<main class="desk" data-os="windows" data-wall="dark">
+  <svg class="hills" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 610Q300 470 640 590T1200 560T1600 480V900H0Z" fill="var(--hill1)"/><path d="M0 760Q380 640 820 740T1600 660V900H0Z" fill="var(--hill2)"/></svg>
+  <section class="win" aria-labelledby="title">
+    <div class="row"><h1 id="title">Zapkin, every reminder</h1>
+      <div class="group">
+        <div class="seg" role="group" aria-label="Computer" data-set="os"><button value="windows">Windows</button><button value="mac">Mac</button></div>
+        <div class="seg" role="group" aria-label="Wallpaper" data-set="wall"><button value="dark">Dark</button><button value="light">Light</button></div>
+      </div></div>
+    <div class="cards" role="group" aria-label="Reminder"></div>
+    <div class="row"><p class="note"></p>
+      <button class="go" type="button"></button></div>
+  </section>
+  <div class="stage"><canvas id="actor" aria-hidden="true"></canvas><div class="say"></div><button class="hit" type="button" aria-label="Dismiss the reminder" hidden></button></div>
+  <div class="bar"><div class="apps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><div class="menus" aria-hidden="true"><b>Finder</b><span>File</span><span>Edit</span><span>View</span></div>
+    <div class="tray"><span class="cell"><svg width="28" height="14" viewBox="0 0 28 14" aria-hidden="true"><rect x="1" y="1" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="25.5" y="4.5" width="2" height="5" rx="1" fill="currentColor"/><rect class="lv" x="3" y="3" width="19" height="8" rx="2" fill="currentColor"/></svg><span class="pc"></span></span><span>14:23</span></div></div>
+  <canvas class="glow" aria-hidden="true"></canvas>
+  <div class="sr" role="status"></div>
+</main>
+<script src="zapkin.js"></script><script src="siri-glow.js"></script>
+<script>
+  // Every reminder in order. After 100% they keep coming, after 2, 5, 5 and 10 more minutes, and get firmer. The last one repeats every 10.
+  const STAGES = [
+    { id: '20', level: 20, mood: 'meh', name: '20%', feel: 'Unimpressed', line: "About 10 minutes left on this charge.", thanks: 'Nice one. Thanks, buddy.' },
+    { id: '10', level: 10, mood: 'worried', name: '10%', feel: 'Worried', line: 'This is it. Time to plug me in.', thanks: 'Great save. I owe you one.' },
+    { id: '95', level: 95, mood: 'beam', name: '95%', feel: 'Beaming', line: 'Almost there, buddy.', thanks: 'Nice timing, buddy.' },
+    { id: '100', level: 100, mood: 'bliss', name: '100%', feel: 'Blissful', line: 'Fully charged. Unplug now.', thanks: "Great job. We're good to go." },
+    { id: 'over2', level: 100, mood: 'meh', name: '2 min over', feel: 'Unimpressed', line: "I'm full, buddy. You can unplug me.", thanks: 'There we go. Thanks, buddy.' },
+    { id: 'over7', level: 100, mood: 'worried', name: '7 min over', feel: 'Worried', line: "I've been full for a while. Please unplug me.", thanks: 'Much better. Nice one.' },
+    { id: 'over12', level: 100, mood: 'cross', name: '12 min over', feel: 'Annoyed', line: 'This is wearing me out. Unplug me.', thanks: 'Good call. No hard feelings.' },
+    { id: 'over22', level: 100, mood: 'panic', name: '22 min over', feel: 'Panicking', line: "You're shortening my life. Unplug me now.", thanks: 'Phew. Thanks for coming back, buddy.' },
+  ];
+  const $ = (s) => document.querySelector(s), desk = $('.desk'), say = $('.say'), cell = $('.cell'), actor = $('#actor'), go = $('.go'), hit = $('.hit');
+  const state = { os: 'windows', wall: 'dark', stage: '20' }, SIZE = 1.5, { TALL, ROPE } = Zapkin;
+  const stage = () => STAGES.find((s) => s.id === state.stage), kind = () => (stage().level <= 20 ? 'low' : 'full');
+  const dpr = () => devicePixelRatio || 1;
+  const glow = new SiriGlow($('.glow'));
+  const cards = STAGES.map((g, i) => {
+    const b = document.createElement('button'), c = document.createElement('canvas');
+    b.type = 'button'; b.className = 'card'; b.value = g.id; b.innerHTML = `<b>${g.name}</b><span>${g.feel}</span>`; b.prepend(c); $('.cards').append(b);
+    b.onclick = () => { state.stage = g.id; play(); };
+    return { b, c, g, t: i * 0.7 };
+  });
+  // Clicking the character dismisses it until the next reminder. Once full, each click buys 10 more minutes than the last: 10, 20, 30...
+  // The count starts over when the charger comes out.
+  const HINT = 'Click a reminder to play it, then click the character to dismiss it. The last four come only if the charger stays in after 100%.';
+  let snoozes = 0, wait = 0, next = null;
+  function dismiss() {
+    const i = STAGES.indexOf(stage());
+    if (stage().level === 100) { wait = 10 * ++snoozes; next = STAGES[Math.min(i + 1, STAGES.length - 1)]; }
+    else { wait = 0; next = { 20: STAGES[1], 95: STAGES[3] }[stage().level] || null; }
+    $('.note').textContent = wait ? `Snoozed for ${wait} minutes. The next click will snooze for ${wait + 10}.` : next ? `Dismissed. The next reminder is at ${next.name}.` : 'Dismissed. That was the last low battery reminder.';
+    say.classList.remove('open'); glow.stop(); label();
+  }
+  // Shrinks the bubble to its longest line, so wrapped text leaves no empty space
+  function fit() {
+    say.style.width = ''; if (!say.firstChild) return;
+    const words = document.createRange(); words.selectNodeContents(say);
+    say.style.width = Math.ceil(words.getBoundingClientRect().width / (say.getBoundingClientRect().width / say.offsetWidth)) + 25 + 'px';
+  }
+  function speak(text) { say.textContent = text; fit(); say.classList.add('open'); $('.sr').textContent = text; }
+  const show = new Zapkin.Show({
+    say: () => speak(stage().line),
+    ack: () => { speak(stage().thanks); glow.stop(); snoozes = 0; label(); },
+    slain: dismiss, cut: () => { if (wait) speak(`I'll be back in ${wait} minutes.`); },
+    hush: () => { say.classList.remove('open'); label(); },
+    bump: () => { cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }, done: label,
+  });
+  const busy = () => show.here;
+  function label() { hit.hidden = !busy(); go.textContent = busy() ? (kind() === 'low' ? 'Plug in the charger' : 'Unplug the charger') : next ? (wait ? `Skip ${wait} minutes` : `Skip to ${next.name}`) : 'Show the reminder'; }
+  const VIEW = [120, 110]; let ground = 0; // the canvas he moves in, and where he stands in it
+  function place() {
+    const d = desk.clientWidth, c = cell.firstElementChild.getBoundingClientRect(), mid = c.left + c.width / 2, mac = state.os === 'mac';
+    actor.width = VIEW[0] * dpr(); actor.height = VIEW[1] * dpr(); actor.style.cssText = `width:${VIEW[0]}px;height:${VIEW[1]}px;left:${mid - VIEW[0] / 2}px`;
+    ground = mac ? (ROPE + TALL) * SIZE : VIEW[1];
+    hit.style.cssText = `left:${mid - 20}px;width:40px;height:${TALL * SIZE + 4}px;${mac ? 'top' : 'bottom'}:${mac ? ROPE * SIZE - 4 : 0}px`;
+    say.style.cssText = mac ? `right:${d - mid + 36}px;top:${(ROPE + 4) * SIZE}px` : `right:14px;bottom:${TALL * SIZE + 14}px;--tail:${d - 14 - mid}px`;
+  }
+  function draw() {
+    const g = actor.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, actor.width, actor.height);
+    g.setTransform(SIZE * dpr(), 0, 0, SIZE * dpr(), actor.width / 2, ground * dpr()); show.paint(g);
+  }
+  function sync() {
+    desk.dataset.os = state.os; desk.dataset.wall = state.wall;
+    document.querySelectorAll('[data-set] button').forEach((b) => b.setAttribute('aria-pressed', String(state[b.parentNode.dataset.set]) === b.value));
+    cards.forEach(({ b }) => b.setAttribute('aria-pressed', b.value === state.stage));
+    $('.note').textContent = HINT; $('.pc').textContent = stage().level + '%'; $('.lv').setAttribute('width', Math.max(1.5, 19 * stage().level / 100));
+  }
+  function play() { next = null; wait = 0; if (stage().level < 100) snoozes = 0; say.classList.remove('open'); sync(); show.play(state.os, stage().level, stage().mood); place(); glow.pulse(); label(); }
+  document.querySelectorAll('[data-set] button').forEach((b) => { b.type = 'button'; b.onclick = () => { const key = b.parentNode.dataset.set; state[key] = b.value; if (key === 'wall') sync(); else play(); }; });
+  go.onclick = () => { if (busy()) return show.acknowledge(); if (next) state.stage = next.id; play(); };
+  hit.onclick = () => show.slash();
+  addEventListener('resize', () => { if (show.phase !== 'hidden') { place(); fit(); } });
+  let mouse = null; addEventListener('pointermove', (e) => { mouse = [e.clientX, e.clientY]; });
+  const aim = (el) => { if (!mouse) return [0, 0]; const r = el.getBoundingClientRect(), x = mouse[0] - r.left - r.width / 2, y = mouse[1] - r.top - r.height / 2, n = Math.hypot(x, y) || 1; return n < 30 ? [0, 0] : [x / n, y / n]; };
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  function step(dt) {
+    cards.forEach((k) => {
+      k.t += dt; const size = Math.round(84 * dpr()), g = k.c.getContext('2d'), to = aim(k.c), near = 1 - Math.exp(-dt * 11);
+      if (k.c.width !== size) k.c.width = k.c.height = size; else g.clearRect(0, 0, size, size);
+      k.look = (k.look || [0, 0]).map((v, i) => v + (to[i] - v) * near);
+      g.save(); g.scale(size / 38, size / 38); g.translate(19, 35); Zapkin.draw(g, { ...Zapkin.idle(k.t, k.g.mood, still.matches), look: k.look, level: k.g.level, mood: k.g.mood }); g.restore();
+    });
+    show.aim = aim(actor); show.step(dt); draw(); glow.step(dt);
+  }
+  let last = 0, paused = false;
+  const loop = (now) => { if (!paused) step(Math.min(1, (now - last) / 1000)); last = now; requestAnimationFrame(loop); };
+  window.preview = { state, show, play, seek(s) { paused = true; for (let i = 0; i < s * 60; i++) step(1 / 60); }, resume() { paused = false; } };
+  sync(); label(); step(0.07); requestAnimationFrame((n) => { last = n; loop(n); }); setTimeout(play, 500);
+</script>
+</body>
+</html>
