@@ -2,7 +2,7 @@
 
 Zapkin is a small battery character who tells you when to plug in and when to unplug.
 
-![On a Mac, Zapkin comes down from the menu bar and says "I'm running low. Time to find the charger." The bottom left corner of the screen glows.](docs/zapkin.webp)
+![A short film: Zapkin comes up at 20% to ask for the charger, at 95% and 100% to say unplug, and again five minutes later. He says thanks when the charger comes out.](docs/zapkin.webp)
 
 - **Charging:** he comes at 95% and 100%. Stay plugged in at 100% and he comes back, firmer each time.
 - **On battery:** he comes at 20% and 10%.
@@ -27,7 +27,7 @@ On a Mac he comes down from his own icon in the menu bar. The Mac app is built a
 
 GitHub builds both on every push, installs them and checks that the app starts. A tag such as `v1.0.0` puts both files on the Releases page.
 
-`design` holds the page the character was drawn on. `docs/zapkin.mp4` is the clip above as a video.
+`design` holds the page the character was drawn on and the film above (`design/film.html`). `docs/zapkin.mp4` is the film as a video.
 
 ## License
 

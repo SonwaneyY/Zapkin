@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zapkin: the film</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #000; }
+  canvas#film { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+</style>
+</head>
+<body>
+<canvas id="film" width="1920" height="1080"></canvas>
+<script src="zapkin.js"></script><script src="siri-glow.js"></script>
+<script>
+  // The film: one canvas, 1920 by 1080, drawn from a fixed timeline so every frame comes out the same each time.
+  // Open this page to watch it. design/film.mjs calls film.frame() once for each frame to write the video.
+  const W = 1920, H = 1080, CX = W / 2, FLOOR = 800, S = 8, FPS = 60, LENGTH = 29.5;
+  const BACK = '#0b0b0d', WHITE = '#ffffff', ORANGE = '#ffb431', PAPER = '#ffffff', INK = '#18181b';
+  const UI = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
+  const { TALL } = Zapkin;
+  const canvas = document.getElementById('film'), g = canvas.getContext('2d');
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+  const span = (t, a, b) => clamp((t - a) / (b - a));
+  const out = (t) => 1 - (1 - t) ** 3, inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  // 0 before a, eases to 1 by b, stays, eases back to 0 between c and d
+  const seen = (t, a, b, c = 1e9, d = 1e9) => out(span(t, a, b)) * (1 - out(span(t, c, d)));
+
+  // What happens when, in seconds
+  const T = {
+    intro: 0.3, introOut: 3.4, toStage: [3.5, 4.4], meter: 4.0, sink: [4.9, 5.5],
+    drain: [5.6, 7.1], low: 7.2, lowLeave: 10.7,
+    plug: 11.4, charge: [11.5, 13.1], near: 13.2, top: [15.9, 16.5], fullLeave: 18.6,
+    later: [19.3, 19.8, 20.5, 20.9], over: 21.0, unplug: 24.4,
+    end: 26.9,
+  };
+  const LINES = {
+    low: "I'm running low. Time to find the charger.", near: 'Almost there, buddy.', full: 'Fully charged. Unplug now.',
+    over: "I've been full for a while. Please unplug me.", thanks: 'Much better. Nice one.',
+  };
+
+  // Text that swaps with a quick close and open instead of a jump
+  class Swap {
+    constructor(speed) { this.text = ''; this.next = null; this.a = 0; this.speed = speed; }
+    set(text) { if (text === this.text && this.next === null) return; this.next = text; }
+    step(dt) {
+      if (this.next !== null) { this.a -= dt * this.speed * 1.6; if (this.a <= 0) { this.a = 0; this.text = this.next; this.next = null; } }
+      else if (this.text) this.a = Math.min(1, this.a + dt * this.speed);
+    }
+  }
+
+  let t = 0, level = 50, fired = {};
+  const bubble = new Swap(6), status = new Swap(5);
+  const glowCanvas = document.createElement('canvas'), glow = new SiriGlow(glowCanvas);
+  const show = new Zapkin.Show({
+    say: () => {}, ack: () => {}, slain: () => {}, cut: () => {}, bump: () => {}, done: () => {},
+    hush: () => { bubble.set(''); glow.stop(); },
+  });
+  const once = (name, at, run) => { if (t >= at && !fired[name]) { fired[name] = true; run(); } };
+  const leave = () => { if (show.phase === 'hold' || show.phase === 'enter') show.up = 99; };
+  const tween = (from, to, [a, b]) => mix(from, to, inOut(span(t, a, b)));
+
+  function advance(dt) {
+    t += dt;
+    // Battery level
+    if (t < T.charge[0]) level = tween(50, 20, T.drain);
+    else if (t < T.top[0]) level = tween(20, 95, T.charge);
+    else level = tween(95, 100, T.top);
+
+    once('status', T.meter, () => status.set('On battery'));
+    once('low', T.low, () => { show.play('windows', 20, 'meh'); glow.pulse(); });
+    once('lowSay', T.low + 1.3, () => bubble.set(LINES.low));
+    once('lowLeave', T.lowLeave, leave);
+    once('plug', T.plug, () => status.set('Charging'));
+    once('near', T.near, () => { show.play('windows', 95, 'beam'); glow.pulse(); });
+    once('nearSay', T.near + 1.3, () => bubble.set(LINES.near));
+    once('full', T.top[1], () => { show.mood = 'bliss'; bubble.set(LINES.full); });
+    once('fullLeave', T.fullLeave, leave);
+    once('later', T.later[0], () => status.set('Still plugged in'));
+    once('over', T.over, () => { show.play('windows', 100, 'worried'); glow.pulse(); });
+    once('overSay', T.over + 1.3, () => bubble.set(LINES.over));
+    once('unplug', T.unplug, () => { status.set('Unplugged'); show.acknowledge(); bubble.set(LINES.thanks); glow.stop(); });
+
+    if (show.phase !== 'hidden') { show.level = Math.round(level); show.step(dt); }
+    bubble.step(dt); status.step(dt); glow.step(dt);
+    paint();
+  }
+
+  const font = (weight, size) => { g.font = `${weight} ${size}px ${UI}`; };
+  function words(text, x, y, weight, size, alpha, align = 'center', color = WHITE) {
+    if (alpha <= 0) return;
+    g.save(); g.globalAlpha = alpha; font(weight, size); g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x, y); g.restore();
+  }
+  // Him, standing at x, y (the ground), k screen pixels to one of his units
+  function zapkin(x, y, k, pose, alpha = 1) {
+    if (alpha <= 0) return;
+    g.save(); g.globalAlpha = alpha; g.translate(x, y); g.scale(k, k); Zapkin.draw(g, pose); g.restore();
+  }
+  function meter(alpha) {
+    if (alpha <= 0) return;
+    const bw = 170, bh = 76, y = 170, shown = Math.round(level);
+    font(600, 76); const tw = g.measureText('100%').width, total = bw + 14 + 30 + tw, x = CX - total / 2;
+    g.save(); g.globalAlpha = alpha;
+    g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(x, y - bh / 2, bw, bh, 22); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath(); g.roundRect(x + bw + 6, y - 14, 8, 28, 4); g.fill();
+    g.fillStyle = ORANGE; g.beginPath(); g.roundRect(x + 11, y - bh / 2 + 11, Math.max(14, (bw - 22) * level / 100), bh - 22, 12); g.fill();
+    g.fillStyle = WHITE; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(shown + '%', x + total, y + 2);
+    g.restore();
+    // The bolt, while the charger is in
+    const bolt = seen(t, T.plug, T.plug + 0.4, T.unplug, T.unplug + 0.3) * alpha;
+    if (bolt > 0) {
+      g.save(); g.globalAlpha = bolt; g.translate(x - 58, y); g.scale(mix(0.6, 1, bolt), mix(0.6, 1, bolt)); g.fillStyle = ORANGE;
+      g.beginPath(); g.moveTo(8, -34); g.lineTo(-18, 6); g.lineTo(-2, 6); g.lineTo(-8, 34); g.lineTo(18, -6); g.lineTo(2, -6); g.closePath(); g.fill(); g.restore();
+    }
+    words(status.text, CX, y + 86, 500, 34, 0.62 * status.a * alpha);
+  }
+
+  function speech() {
+    if (bubble.a <= 0 || !bubble.text) return;
+    font(600, 40);
+    let lines = [bubble.text];
+    if (g.measureText(bubble.text).width > 600) { // two lines of about the same length
+      const parts = bubble.text.split(' '); let best = 1, gap = 1e9;
+      for (let i = 1; i < parts.length; i++) { const d = Math.abs(g.measureText(parts.slice(0, i).join(' ')).width - g.measureText(parts.slice(i).join(' ')).width); if (d < gap) { gap = d; best = i; } }
+      lines = [parts.slice(0, best).join(' '), parts.slice(best).join(' ')];
+    }
+    const tw = Math.max(...lines.map((l) => g.measureText(l).width)), lh = 54, bw = tw + 72, bh = lines.length * lh + 44, bottom = FLOOR - TALL * S - 44;
+    const a = out(bubble.a), k = mix(0.94, 1, a);
+    g.save(); g.globalAlpha = a; g.translate(CX, bottom + 16); g.scale(k, k); g.translate(0, -16);
+    g.fillStyle = PAPER; g.beginPath(); g.roundRect(-bw / 2, -bh, bw, bh, 28); g.fill();
+    g.beginPath(); g.moveTo(-16, -1); g.lineTo(16, -1); g.lineTo(0, 16); g.closePath(); g.fill();
+    g.fillStyle = INK; g.textAlign = 'center'; g.textBaseline = 'middle';
+    lines.forEach((l, i) => g.fillText(l, 0, -bh + 22 + lh / 2 + i * lh + 1));
+    g.restore();
+  }
+
+  function paint() {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = BACK; g.fillRect(0, 0, W, H);
+    const calm = { ...Zapkin.idle(t, undefined, false), level: 50, mood: undefined };
+
+    // Opening: his name
+    const intro = seen(t, T.intro + 0.4, T.intro + 1.0, T.introOut, T.introOut + 0.45), move = inOut(span(t, ...T.toStage));
+    words('introducing', CX, 330 + 18 * (1 - seen(t, T.intro, T.intro + 0.6)), 500, 42, 0.6 * seen(t, T.intro, T.intro + 0.6, T.introOut, T.introOut + 0.4));
+    font(700, 168); const tw = g.measureText('Zapkin').width, left = CX - (161 + 56 + tw) / 2;
+    words('Zapkin', left + 161 + 56, 512 + 22 * (1 - out(span(t, T.intro + 0.4, T.intro + 1.0))), 700, 168, intro, 'left');
+    words('tells you when to plug in, and when to unplug.', CX, 730 + 18 * (1 - seen(t, T.intro + 1.1, T.intro + 1.7)), 500, 42, 0.6 * seen(t, T.intro + 1.1, T.intro + 1.7, T.introOut, T.introOut + 0.4));
+
+    // The stage: battery on top, the line he comes up from
+    const stage = seen(t, T.meter, T.meter + 0.6, T.end - 0.5, T.end);
+    meter(stage);
+    g.save(); g.globalAlpha = 0.16 * stage; g.strokeStyle = WHITE; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(CX - 300, FLOOR + 1.5); g.lineTo(CX + 300, FLOOR + 1.5); g.stroke(); g.restore();
+
+    g.save(); g.beginPath(); g.rect(0, 0, W, FLOOR); g.clip();
+    // He walks from the title to the stage, then sinks out of sight
+    if (t < T.sink[1]) {
+      const sink = (TALL + 2) * inOut(span(t, ...T.sink)), k = mix(7, S, move);
+      g.save(); g.translate(0, sink * S); zapkin(mix(left + 80.5, CX, move), mix(620, FLOOR, move), k, calm, out(span(t, T.intro + 0.3, T.intro + 0.8))); g.restore();
+    }
+    if (show.phase !== 'hidden') { g.save(); g.translate(CX, FLOOR); g.scale(S, S); show.paint(g); g.restore(); }
+    g.restore();
+    speech();
+
+    // "5 minutes later"
+    const later = seen(t, ...T.later);
+    words('5 minutes later', CX, 620 + 16 * (1 - out(span(t, T.later[0], T.later[1]))), 600, 72, later);
+
+    // Closing card
+    const end = seen(t, T.end, T.end + 0.6), rise = 20 * (1 - end);
+    if (end > 0) {
+      zapkin(left + 80.5, 560 + rise, 7, { ...Zapkin.idle(t, 'happy', false), level: 100, mood: 'happy' }, end);
+      words('Zapkin', left + 161 + 56, 452 + rise, 700, 168, end, 'left');
+      words('Free and open source, for Windows and Mac', CX, 670 + rise, 500, 42, 0.8 * seen(t, T.end + 0.3, T.end + 0.9));
+      words('github.com/SonwaneyY/Zapkin', CX, 740 + rise, 500, 36, 0.5 * seen(t, T.end + 0.5, T.end + 1.1));
+    }
+
+    // The glow in the charging corner, bottom left, as on the real screen
+    if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, 0, H - 390, 390, 390);
+  }
+
+  window.film = { FPS, LENGTH, frames: Math.round(FPS * LENGTH), frame() { advance(1 / FPS); return canvas.toDataURL('image/png'); } };
+  if (!new URLSearchParams(location.search).has('render')) {
+    let last = performance.now();
+    const loop = (now) => { advance(Math.min(0.05, (now - last) / 1000)); last = now; if (t > LENGTH + 1) { t = 0; fired = {}; level = 50; bubble.text = status.text = ''; bubble.a = status.a = 0; } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+</script>
+</body>
+</html>
