@@ -2,7 +2,7 @@
 
 Zapkin is a small battery character who tells you when to plug in and when to unplug.
 
-![A short film: Zapkin tells you when the battery is low, when it is nearly full and when it is full. Left plugged in, he asks again and again until the charger comes out, then says thanks.](docs/zapkin.webp)
+![A short film: Zapkin tells you when the battery is low, when it is nearly full and when it is full. Left plugged in, he comes back. One click sends him away for ten minutes. He keeps coming back until the charger comes out, then says thanks.](docs/zapkin.webp)
 
 - **Charging:** he comes at 95% and 100%. Stay plugged in at 100% and he comes back, firmer each time.
 - **On battery:** he comes at 20% and 10%.

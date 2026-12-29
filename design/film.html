@@ -144,11 +144,11 @@
   const SAYS = { // his own words, from windows/reminder.cs
     low: 'About 40 minutes left on this charge.', plugged: 'Nice one. Thanks, buddy.', near: 'Almost there, buddy.', full: 'Fully charged. Unplug now.',
     over: ["I'm full, buddy. You can unplug me.", "I've been full for a while. Please unplug me.", 'This is wearing me out. Unplug me.', "You're shortening my life. Unplug me now."],
-    phew: 'Phew. Thanks for coming back, buddy.',
+    phew: 'Phew. Thanks for coming back, buddy.', snooze: "I'll be back in 10 minutes.",
   };
   const STORY = {
-    length: 30.6,
-    glow: [[4.0, 'pulse'], [6.9, 'stop'], [10.2, 'pulse'], [14.8, 'stop'], [15.9, 'pulse'], [18.3, 'pulse'], [20.0, 'pulse'], [21.7, 'pulse'], [24.0, 'stop']],
+    length: 33.6,
+    glow: [[4.0, 'pulse'], [6.9, 'stop'], [10.2, 'pulse'], [14.8, 'stop'], [15.9, 'pulse'], [18.4, 'stop'], [20.6, 'pulse'], [23.0, 'pulse'], [24.6, 'pulse'], [27.0, 'stop']],
     draw(t) {
       // Charging fills the whole frame like a battery. Later it empties through a hole that opens at the card.
       const fill = inOut(span(t, 8.9, 10.25)), hole = inOut(span(t, 15.0, 15.8));
@@ -165,23 +165,23 @@
         line('A tiny battery that looks after *your* battery.', W / 2, 740, 50, t, 1.45, 2.75, { weight: 500, align: 'center', lag: 0.045 });
       }
       // The camera steps closer each time he is ignored, and springs back when the charger comes out
-      const p1 = out5(span(t, 18.3, 18.75)), p2 = out5(span(t, 20.0, 20.45)), p3 = out5(span(t, 21.7, 22.15)), back = spring(span(t, 23.9, 24.8));
+      const p1 = out5(span(t, 20.6, 21.05)), p2 = out5(span(t, 23.0, 23.45)), p3 = out5(span(t, 24.6, 25.05)), back = spring(span(t, 26.9, 27.8));
       const hit = t - 12.9, bump = hit > 0 ? 1 + 0.045 * Math.exp(-7 * hit) * Math.cos(13 * hit) : 1;
-      const z = (1 + (0.3 * p1 + 0.35 * p2 + 0.35 * p3) * (1 - back)) * bump, f = clamp(z - 1), turn = (0.014 * p1 - 0.03 * p2 + 0.034 * p3) * (1 - back), shake = t > 21.9 && t < 24.2 ? 3 * (1 - back) : 0;
+      const z = (1 + (0.3 * p1 + 0.35 * p2 + 0.35 * p3) * (1 - back)) * bump, f = clamp(z - 1), turn = (0.014 * p1 - 0.03 * p2 + 0.034 * p3) * (1 - back), shake = t > 24.8 && t < 27.2 ? 3 * (1 - back) : 0;
       g.save(); g.translate(W / 2 + shake * Math.sin(t * 61), H / 2 + shake * Math.cos(t * 53)); g.rotate(turn); g.scale(z, z); g.translate(-mix(W / 2, 1380, f), -mix(H / 2, 528, f));
       this.stage(t); g.restore();
-      ending(t, 27.4, W / 2);
+      ending(t, 30.4, W / 2);
     },
     stage(t) {
-      const into = t - 7.36, outOf = t - 24.35, shove = (into > 0 ? -14 * Math.exp(-9 * into) * Math.cos(16 * into) : 0) + (outOf > 0 ? 12 * Math.exp(-8 * outOf) * Math.cos(15 * outOf) : 0);
+      const into = t - 7.36, outOf = t - 27.35, shove = (into > 0 ? -14 * Math.exp(-9 * into) * Math.cos(16 * into) : 0) + (outOf > 0 ? 12 * Math.exp(-8 * outOf) * Math.cos(15 * outOf) : 0);
       const { y, w, h, r } = CARD, x = CARD.x + shove, mid = x + w / 2, floor = y + h, k = 10.5, tip = floor - TALL * k - 26;
       const warm = t > 9.6 && t < 15.35, accent = warm ? '#5b2fb3' : PURPLE;
-      const color = shade(t, NIGHT, [8.9, 9.6, DEEP], [15.0, 15.6, NIGHT], [18.3, 18.6, HOT[0]], [20.0, 20.3, HOT[1]], [21.7, 22.0, HOT[2]], [24.3, 24.8, LILAC]);
-      const grow = spring(span(t, 3.25, 3.95)) * (1 - inn(span(t, 27.0, 27.4)));
+      const color = shade(t, NIGHT, [8.9, 9.6, DEEP], [15.0, 15.6, NIGHT], [20.5, 20.9, HOT[0]], [23.0, 23.3, HOT[1]], [24.6, 24.9, HOT[2]], [27.3, 27.8, LILAC]);
+      const grow = spring(span(t, 3.25, 3.95)) * (1 - inn(span(t, 30.0, 30.4)));
       if (grow > 0) {
         g.save(); g.translate(mid, y + h / 2); g.scale(grow, grow); g.translate(-mid, -y - h / 2);
         // The charger: it goes into the side of the card, and comes out again
-        const away = t < 12 ? 260 * (1 - out5(span(t, 7.1, 7.38))) : 320 * inn(span(t, 24.3, 24.62));
+        const away = t < 12 ? 260 * (1 - out5(span(t, 7.1, 7.38))) : 320 * inn(span(t, 27.3, 27.62));
         if (away < 319) {
           const px = CARD.x + w + away, py = y + h * 0.7;
           g.strokeStyle = NIGHT; g.lineWidth = 13; g.lineCap = 'round'; g.beginPath(); g.moveTo(px + 60, py); g.bezierCurveTo(px + 170, py, px + 130, py + 150, px + 330, py + 150); g.stroke();
@@ -191,28 +191,38 @@
         slab(x, y, w, h, r, color);
         g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip();
         if (glow.on && glowCanvas.width) g.drawImage(glowCanvas, x, floor - 330, 330, 330); // the corner glow, as on the real screen
-        const step = t < 18.3 ? 0 : t < 20.0 ? 1 : t < 21.7 ? 2 : t < 24.5 ? 3 : 4;
+        const step = t < 23.0 ? 0 : t < 24.6 ? 1 : t < 27.5 ? 2 : 3;
         const visits = [ // seconds since he came, seen from, leaves, hops, level, mood
           [0.95, 3.95, 8.8, 7.55, 20, t < 7.5 ? 'meh' : 'happy'],
           [10.2, 10.2, 14.8, 12.9, track(t, 95, [12.4, 12.9, 100]), t < 12.9 ? 'beam' : 'bliss'],
-          [15.9, 15.9, 26.7, [1e9, 18.3, 20.0, 21.7, 24.55][step], 100, ['meh', 'worried', 'cross', 'panic', 'happy'][step]],
+          [15.9, 15.9, 17.8, 1e9, 100, 'meh'], // 18.4: a click, and the sword
+          [20.6, 20.6, 29.7, [1e9, 23.0, 24.6, 27.55][step], 100, ['worried', 'cross', 'panic', 'happy'][step]],
         ];
-        for (const [a, seen, leave, hop, level, mood] of visits) if (t >= seen && t < leave + 0.6) zapkin(mid, floor, k, pose(t - a, mood, leave - a, hop - a), level, mood);
+        for (const [a, seen, leave, hop, level, mood] of visits) if (t >= seen && t < leave + 0.6) zapkin(mid, floor, k, pose(t - a, mood, a === 15.9 ? 1e9 : leave - a, hop - a), level, mood);
+        if (t >= 18.4 && t < 20.1) { g.save(); g.translate(mid, floor); g.scale(k, k); Zapkin.Show.prototype.slain.call({ e: t - 18.4, level: 100, mood: 'meh', look: [0, 0] }, g); g.restore(); }
         g.restore();
         // How long he has been full
-        const chip = out(span(t, 16.0, 16.3)) * (1 - out(span(t, 24.0, 24.3)));
+        const chip = out(span(t, 16.0, 16.3)) * (1 - out(span(t, 27.0, 27.3))), minutes = track(t, 2, [20.5, 20.9, 12], [23.0, 23.3, 17], [24.6, 24.9, 27]); // 2, then 10 after the click, then 5, then 10: the widget's own gaps
         if (chip > 0) {
           g.save(); g.globalAlpha *= chip; g.fillStyle = 'rgba(255, 255, 255, 0.16)'; g.beginPath(); g.roundRect(mid - 172, y + 108, 344, 58, 29); g.fill();
           font(28, 600, 0); g.fillStyle = WHITE; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('Full for', mid - 140, y + 147);
-          const nw = roll(track(t, 5, [18.3, 18.6, 10], [20.0, 20.3, 15], [21.7, 22.0, 20]), mid - 30, y + 147, 28, WHITE, 700); font(28, 600, 0); g.textAlign = 'left'; g.fillText('minutes', mid - 22 + nw, y + 147); g.restore();
+          const nw = roll(minutes, mid - 30, y + 147, 28, WHITE, 700); font(28, 600, 0); g.textAlign = 'left'; g.fillText('minutes', mid - 22 + nw, y + 147); g.restore();
         }
         const wide = { wide: 540, left: x + 40, right: x + w - 40 }, says = (text, a, b) => say(text, mid, tip, t, a, b, wide);
         says(SAYS.low, 4.3, 6.85); says(SAYS.plugged, 7.6, 8.7); says(SAYS.near, 11.05, 12.35); says(SAYS.full, 13.0, 14.7);
-        says(SAYS.over[0], 16.7, 18.2); says(SAYS.over[1], 18.45, 19.9); says(SAYS.over[2], 20.15, 21.6); says(SAYS.over[3], 21.85, 23.8); says(SAYS.phew, 24.85, 26.6);
+        says(SAYS.over[0], 16.7, 18.5); says(SAYS.snooze, 18.7, 20.2); says(SAYS.over[1], 21.5, 22.9); says(SAYS.over[2], 23.15, 24.5); says(SAYS.over[3], 24.75, 26.75); says(SAYS.phew, 27.85, 29.6);
         // The label above the card, typed in
-        const [from, label] = t < 7.35 ? [3.8, 'On battery'] : t < 24.4 ? [7.35, 'Charging'] : [24.4, 'Unplugged'];
+        const [from, label] = t < 7.35 ? [3.8, 'On battery'] : t < 27.4 ? [7.35, 'Charging'] : [27.4, 'Unplugged'];
         font(36, 600, -0.01); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
         if (t > from) { if (label === 'Charging') bolt(x + 16, y - 36, 1.9, warm ? INK : PURPLE); g.fillStyle = warm ? INK : PURPLE; g.fillText(label.slice(0, Math.floor((t - from) * 34)), x + (label === 'Charging' ? 36 : 4), y - 24); }
+        // The pointer: one click sends him away
+        if (t > 17.2 && t < 19.8) {
+          const come = inOut(span(t, 17.3, 18.25)), go = inOut(span(t, 19.0, 19.75)), cx = mix(mix(mid + 330, mid + 46, come), mid + 400, go), cy = mix(mix(floor + 150, floor - 150, come), floor + 190, go);
+          const since = t - 18.4, press = 1 - 0.16 * Math.exp(-(((since + 0.03) / 0.09) ** 2));
+          if (since > 0 && since < 0.5) { g.save(); g.globalAlpha *= 1 - out(since / 0.5); g.strokeStyle = WHITE; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, 16 + 60 * out(since / 0.5), 0, 7); g.stroke(); g.restore(); }
+          g.save(); g.translate(cx, cy); g.scale(2.6 * press, 2.6 * press); g.shadowColor = 'rgba(0, 0, 0, 0.35)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
+          g.fillStyle = WHITE; g.strokeStyle = INK; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath(); for (const [px, py] of [[0, 0], [0, 19], [4.6, 14.8], [7.8, 22], [11, 20.6], [7.9, 13.6], [14, 13.4]]) g.lineTo(px, py); g.closePath(); g.fill(); g.shadowColor = 'transparent'; g.stroke(); g.restore();
+        }
         g.restore();
       }
       // He walks from his name to the card, draining on the way
@@ -230,17 +240,17 @@
         const nw = roll(track(t, 100, [2.95, 3.9, 20], [8.9, 10.25, 95], [12.4, 12.9, 100]), bx, by, size, INK);
         font(size * 0.56, 600, 0); g.fillStyle = accent; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('%', bx + nw + 12, by - size * 0.3); g.restore();
       }
-      const off = inn(span(t, 24.4, 24.7));
+      const off = inn(span(t, 27.4, 27.7));
       if (t > 15.25 && off < 1) {
         g.save(); g.translate(0, slide(out5(span(t, 15.25, 15.9)), off));
-        const nw = roll(track(t, 5, [18.3, 18.6, 10], [20.0, 20.3, 15], [21.7, 22.0, 20]), bx, by, size, INK);
+        const nw = roll(track(t, 2, [20.5, 20.9, 12], [23.0, 23.3, 17], [24.6, 24.9, 27]), bx, by, size, INK);
         font(size * 0.34, 600, -0.02); g.fillStyle = accent; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText('min', bx + nw + 22, by); g.restore();
       }
       g.restore();
       const note = (first, second, a, b) => { for (const [i, text] of [first, second].entries()) line(text, bx + 6, by + 100 + i * 64, 52, t, a + i * 0.14, b, { weight: 500, lag: 0.05, accent }); };
       note('A tiny nudge', "when you're running *low.*", 4.0, 8.75); note('A tiny heads-up', "when you're nearly *full.*", 10.4, 12.4); note('A tiny reminder', 'to *unplug.*', 12.95, 14.95);
-      note('A tiny bit of nagging', "if you *don't.*", 15.5, 24.35);
-      line('Unplug on time.', bx, 500, 68, t, 24.8, 26.9, { weight: 700 }); line('Your battery *lasts longer.*', bx, 592, 68, t, 24.95, 26.9, { weight: 700 });
+      note('A tiny follow-up', 'if you *forget.*', 15.5, 17.85); note('A tiny click', 'to send him *away.*', 18.05, 20.35); note("And he'll be back", 'until you *unplug.*', 20.6, 27.35);
+      line('Unplug on time.', bx, 500, 68, t, 27.8, 29.9, { weight: 700 }); line('Your battery *lasts longer.*', bx, 592, 68, t, 27.95, 29.9, { weight: 700 });
     },
   };
 
