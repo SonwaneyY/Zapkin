@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- The picture people see when the website is shared. Open it at 1200 x 630 for icons/share.png and at 1200 x 1200 for icons/share-square.png, then take a screenshot. -->
+<html lang="en"><head><meta charset="utf-8"><title>Zapkin share picture</title>
+<style>
+@font-face { font-family: Face; src: url(familjen-grotesk.woff2) format("woff2"); font-weight: 400 700; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #130a1c; color: #24122e; font-family: Face, sans-serif; }
+.cap { position: absolute; top: 34px; width: 300px; height: 90px; border-radius: 18px 18px 0 0; background: #a88be0; } .cap:first-child { left: 172px; } .cap:nth-child(2) { right: 172px; }
+main { position: absolute; inset: 84px 44px 0; border-radius: 84px 84px 0 0; background: linear-gradient(#7a4fc0 var(--collar), #ffb431 var(--collar)); display: flex; flex-direction: column; align-items: center; justify-content: center; --collar: 46px; padding-top: 58px; box-sizing: border-box; text-align: center; }
+canvas { width: 455px; height: 140px; } .tall { display: none; } p { margin: 0; }
+.line { margin-top: 22px; font-weight: 700; font-size: 92px; line-height: .98; letter-spacing: -.04em; }
+.what { margin: 24px 0 44px; font-weight: 600; font-size: 34px; letter-spacing: -.01em; }
+@media (min-height: 1000px) { .cap { top: 60px; height: 120px; } main { top: 126px; --collar: 84px; padding-top: 90px; } .tall { display: inline; } canvas { width: 780px; height: 240px; } .line { margin-top: 56px; font-size: 152px; } .what { margin: 52px 0 60px; font-size: 44px; line-height: 1.2; } }
+</style></head><body><div class="cap"></div><div class="cap"></div>
+<main><canvas width="1560" height="480"></canvas><p class="line">I'm aging <br class="tall">as we speak.<br>Unplug me.</p><p class="what">Zapkin, a tiny battery app for Windows and Mac</p></main>
+<script src="zapkin.js"></script><script>
+const g = document.querySelector('canvas').getContext('2d'); g.scale(1560 / 26, 1560 / 26); g.translate(13, 3.4); g.fillStyle = '#24122e';
+for (const side of [-1, 1]) { g.save(); g.translate(side * 6.6, 0); g.scale(1.35, 1.35); Zapkin.eye(g, 'cross', side, 1); g.restore(); }
+</script></body></html>
