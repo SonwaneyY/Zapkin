@@ -41,9 +41,6 @@ To uninstall, go to **Settings > Apps > Installed apps > Zapkin > Uninstall**. T
 
 It runs on both Apple silicon and Intel. To uninstall, switch Zapkin off in its settings window, then drag it to the Trash.
 
-> [!NOTE]
-> The Mac app is built and started on GitHub's Macs, which have no battery. I haven't tested it on a real MacBook yet. If you try it, please [open an issue](https://github.com/SonwaneyY/Zapkin/issues) and tell me how it went.
-
 ## Usage
 
 Zapkin sits next to the clock on Windows and in the menu bar on a Mac. Right-click the icon and choose **Manage** to open the settings:
