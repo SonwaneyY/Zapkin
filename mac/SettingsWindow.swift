@@ -411,7 +411,7 @@ private struct SettingsView: View {
                     }
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Toggle("Reminders", isOn: Binding(get: { model.on }, set: { model.turn($0) })).labelsHidden().toggleStyle(BigSwitch())
         }
         .frame(minHeight: 72)

@@ -1,33 +1,42 @@
 # Zapkin
 
-Zapkin is a small battery character who tells you when to plug in and when to unplug.
+**I'm a small battery. I tell you when to plug in and when to unplug, so your laptop's battery lasts longer.**
 
-![A short film: Zapkin tells you when the battery is low, when it is nearly full and when it is full. Left plugged in, he comes back. One click sends him away for ten minutes. He keeps coming back until the charger comes out, then says thanks.](docs/zapkin.webp)
+[<img src="docs/download-windows.png" alt="Download for Windows" height="56">](https://github.com/SonwaneyY/Zapkin/releases/latest/download/Zapkin-Setup.exe)&nbsp;&nbsp;[<img src="docs/download-mac.png" alt="Download for Mac" height="56">](https://github.com/SonwaneyY/Zapkin/releases/latest/download/Zapkin.dmg)
 
-- **Charging:** he comes at 95% and 100%. Stay plugged in at 100% and he comes back, firmer each time.
-- **On battery:** he comes at 20% and 10%.
-- **The corner glows:** while he is out, the bottom left corner of the screen lights up.
-- **Click him** and he goes away until the next level. Plug in or unplug and he says thanks.
-- **Right-click his face** by the clock and choose **Manage** to change the levels, how often he comes back, or turn him off.
+Free. Windows 10 and 11, or macOS 13 and newer. My first start needs one extra click: [here is why](#first-start).
 
-## Get it
+![Three Zapkins. At 20% he says: About 40 minutes left. No pressure. At 100%: I'm full. You can pull the plug. Later, annoyed: I'm aging as we speak. Unplug me.](docs/zapkin.png)
 
-Download from the [Releases page](https://github.com/SonwaneyY/Zapkin/releases/latest).
+## What I do
 
-**Windows 10 and 11:** open `Zapkin-Setup.exe` and click **Install**. It installs for your account only and needs no admin password. The file is not code signed, so Windows shows a warning first: click **More info**, then **Run anyway**. To remove it: Windows Settings > Apps > Installed apps > Zapkin > Uninstall.
+- **At 20%** I come up and tell you how long you have left.
+- **At 100%** I tell you to unplug. Forget me, and I come back. Each time I take it a little more personally.
+- **Plug in or unplug** and all is forgiven.
+- **Click me** and a katana cuts me in half. Rude, but it works: I leave you alone for a while.
 
-**Mac (macOS 13 or newer, Apple silicon and Intel):** open `Zapkin.dmg`, drag Zapkin to Applications, and open it from there. The app is not signed with an Apple developer certificate, so macOS blocks it the first time: go to System Settings > Privacy & Security and click **Open Anyway**. To remove it: turn it off in its settings window, then drag it to the Trash.
+## Change my mind
 
-On a Mac he comes down from his own icon in the menu bar. The Mac app is built and started on GitHub's machines, which have no battery. It has not been tried on a MacBook yet.
+Right-click my face by the clock (on a Mac: in the menu bar) and choose **Manage**. Set your own levels, add more of them, choose how soon I come back, or send me off duty.
 
-## Build it
+<img src="docs/settings.png" alt="The settings window: On watch, with the tabs Unplug, Plug in and Repeat, and a slider set to 100%" width="360">
+
+## First start
+
+I'm not signed with a paid certificate, so your computer doesn't know me yet.
+
+**Windows:** open `Zapkin-Setup.exe`. If Windows shows a warning, click **More info**, then **Run anyway**. Then click **Install**. I install for your account only and need no admin password. To remove me: Windows Settings > Apps > Installed apps > Zapkin > Uninstall.
+
+**Mac (Apple silicon and Intel):** open `Zapkin.dmg`, drag me to Applications, and open me from there. macOS blocks me the first time: go to System Settings > Privacy & Security and click **Open Anyway**. To remove me: switch me off in my settings window, then drag me to the Trash.
+
+The Mac app is built and started on GitHub's Macs, which have no battery. It has not been tried on a MacBook yet. If you have one, [tell me how it went](https://github.com/SonwaneyY/Zapkin/issues).
+
+## Build it yourself
 
 - **Windows:** run `windows\build.cmd`. It uses the compiler that comes with Windows and writes `Zapkin Setup.exe`.
 - **Mac:** run `xcode-select --install` once, then `bash mac/build.sh`. It writes `Zapkin.dmg`. The top of the script says what to set for signing.
 
-GitHub builds both on every push, installs them and checks that the app starts. A tag such as `v1.0.0` puts both files on the Releases page.
-
-`design` holds the page the character was drawn on and the film above (`design/film.html`). `docs/zapkin.mp4` is the film as a video.
+GitHub builds both on every push, installs them and checks that the app starts. A tag such as `v1.0.0` puts both files on the [Releases page](https://github.com/SonwaneyY/Zapkin/releases). `design` holds the page Zapkin was drawn on.
 
 ## License
 
