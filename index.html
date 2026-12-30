@@ -20,7 +20,7 @@ body { height: 100vh; height: 100dvh; background: #130a1c; color: #fff6e6; font:
 .gone { grid-area: 1 / 1; display: grid; place-items: center; font-weight: 700; font-size: clamp(28px, 5vw, 64px); letter-spacing: -.03em; opacity: 0; } .cut .gone { opacity: 1; transition: opacity .3s .5s; }
 .him { grid-area: 1 / 1; position: relative; width: var(--w); margin: 14px auto 0; transition: transform .7s var(--ease); } .him.away { visibility: hidden; } .him.below { transform: translateY(105%); transition: none; }
 .cap { position: absolute; top: 0; width: 28.7%; height: 84px; border-radius: 16px 16px 0 0; background: #a88be0; color: #24122e; padding: 11px 20px; } .cap:first-child { left: 11.7%; } .cap:nth-child(2) { right: 11.7%; text-align: right; }
-.cap { font-weight: 600; font-size: 16px; white-space: nowrap; }
+.cap { font-weight: 600; font-size: 16px; white-space: nowrap; } a.cap { text-decoration: none; transition: background-color .2s; } .name { text-decoration: underline; text-underline-offset: 4px; } a.cap:focus-visible { outline-offset: -6px; } @media (hover: hover) { a.cap:hover { background: #bda5ec; } }
 :root { --foot: clamp(108px, 16vh, 148px); --w: min(1200px, 100vw - 28px); --side: clamp(22px, calc(var(--w) * .055), 66px); }
 .body { position: absolute; inset: 48px 0 0; border-radius: clamp(36px, 8vw, 72px) clamp(36px, 8vw, 72px) 0 0; background: #7a4fc0; overflow: hidden; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .body canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -38,16 +38,18 @@ input { position: absolute; opacity: 0; pointer-events: none; } .body:has(input:
 .half.top { animation: slip 1.5s .25s cubic-bezier(.6, 0, .9, .5) forwards; } .half.low { animation: fade .5s 1.2s forwards; }
 @keyframes slip { 70% { opacity: 1; } to { transform: translate(-26%, 5.7%); opacity: 0; } } @keyframes fade { to { opacity: 0; } }
 .blade { position: fixed; overflow: visible; pointer-events: none; fill: #fff; animation: blade .28s ease-out forwards; } @keyframes blade { from { clip-path: inset(0 -20% 0 120%); } 50% { clip-path: inset(0 -20%); } to { clip-path: inset(0 120% 0 -20%); } }
-@media (max-width: 1080px) and (min-width: 761px) { .what { max-width: 23em; } }
-@media (max-width: 760px) { .cap .long { display: none; } .hint { right: 8px; font-size: 14px; } }
-@media (max-width: 760px) and (min-height: 461px) { :root { --foot: 194px; } .about { justify-content: flex-start; padding-top: 30px; } .foot { left: var(--side); height: auto; bottom: 26px; } .foot .get { width: 100%; } h1, .h1 { font-size: 24px; } .what { font-size: 16px; } }
-@media (max-width: 520px) { .cap { padding: 11px 14px; } .foot .get a { min-height: 48px; } }
+@media (max-width: 1080px) and (min-width: 901px) { .what { max-width: 23em; } }
+@media (max-width: 900px) { .cap .long { display: none; } .hint { right: 8px; font-size: 14px; } }
+@media (max-width: 900px) and (min-height: 461px) { :root { --foot: 194px; } .about { justify-content: flex-start; padding-top: 30px; } .foot { left: var(--side); height: auto; bottom: 26px; } .foot .get { width: 100%; } h1, .h1 { font-size: 24px; } .what { font-size: 16px; } }
+@media (max-width: 620px) { .cap { padding: 13px 12px; font-size: 14px; width: 34%; } .cap:first-child { left: 9%; } .cap:nth-child(2) { right: 9%; } .foot .get a { min-height: 48px; } }
+@media (max-width: 380px) { .cap { width: 40%; } .cap:first-child { left: 7%; } .cap:nth-child(2) { right: 7%; } .about .what { font-size: 15px; } }
+@media (max-width: 345px) and (min-height: 461px) { :root { --foot: 212px; } }
 @media (max-height: 460px) { :root { --foot: 84px; } .long, .hint { display: none; } h1, .h1 { font-size: 22px; } .what { font-size: 15px; margin-top: 2px; } .line { font-size: 28px; margin-bottom: 24px; } }
 @media (prefers-reduced-motion: reduce) { .half.top { animation: fade .3s forwards; } .blade { display: none; } }
 </style></head>
 <body>
 <div class="gone" aria-hidden="true"></div>
-<div class="him"><div class="cap">Free<span class="long"> for Windows and Mac</span></div><div class="cap"></div>
+<div class="him"><div class="cap">Free<span class="long"> for Windows and Mac</span></div><a class="cap" href="https://www.yashsonwaney.com" aria-label="Created by Yash Sonwaney"><span class="long">Created by </span><span class="name">Yash Sonwaney</span></a>
 <main class="body"><canvas aria-hidden="true"></canvas><div class="clip pale"><span class="hint"></span><div class="layer"><p class="line" role="status"></p><div class="about"><h1>Zapkin</h1><p class="what">A tiny battery app that reminds you to unplug your charger, and to plug it back in.</p></div></div></div><div class="clip dark" aria-hidden="true"><span class="hint"></span><div class="layer ink"><p class="line"></p><div class="about"><p class="h1">Zapkin</p><p class="what">A tiny battery app that reminds you to unplug your charger, and to plug it back in.</p></div></div></div>
 <input type="range" min="1" max="100" value="20" aria-label="Battery level"><footer class="foot"><div class="get"><a href="https://github.com/SonwaneyY/Zapkin/releases/latest/download/Zapkin-Setup.exe" aria-label="Download for Windows"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 0h11.4v11.4H0zM12.6 0H24v11.4H12.6zM0 12.6h11.4V24H0zM12.6 12.6H24V24H12.6z"/></svg><span><span class="long">Download for </span>Windows</span></a><a href="https://github.com/SonwaneyY/Zapkin/releases/latest/download/Zapkin.dmg" aria-label="Download for Mac"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><span class="long">Download for </span>Mac</span></a></div></footer></main></div>
 <script src="design/zapkin.js"></script>
