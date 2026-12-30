@@ -62,7 +62,7 @@ If your laptop is set to stop charging early, at 80% for example, set the unplug
 | [`mac`](mac) | The Mac app, in Swift with AppKit and SwiftUI. |
 | [`design`](design) | The character and all his reminders as a web page. Open `zapkin.html` in a browser to play with them. The scripts for the promo films are here too. |
 | [`docs`](docs) | The pictures in this README. |
-| [`index.html`](index.html) | The website, at [sonwaneyy.github.io/Zapkin](https://sonwaneyy.github.io/Zapkin/). |
+| [`index.html`](index.html) | The website, at [zapkin.vercel.app](https://zapkin.vercel.app). |
 | [`.github/workflows`](.github/workflows) | The build that runs on GitHub. |
 
 The rules for when he speaks and what he says are in [`windows/reminder.cs`](windows/reminder.cs) and [`mac/Reminder.swift`](mac/Reminder.swift). The two files follow the same rules, so a change in one needs the same change in the other.
