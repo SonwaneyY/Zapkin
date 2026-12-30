@@ -60,7 +60,7 @@ namespace Zapkin
                 Mutex running; if (!Mutex.TryOpenExisting(App.RunningName, out running)) return;
                 running.Dispose(); Thread.Sleep(100);
             }
-            throw new IOException("Zapkin is still running. Quit it from the icon by the clock, then try again.");
+            throw new IOException("I'm still running. Quit me from my icon by the clock, then try again.");
         }
 
         // The first version was a script that started from the Startup folder
@@ -85,7 +85,7 @@ namespace Zapkin
             var window = Look.Load("setup.xaml"); new Portrait(window, (Image)window.FindName("Character"));
             var go = (Button)window.FindName("Go"); var detail = (TextBlock)window.FindName("Detail");
             go.Content = Setup.Installed ? "Update" : "Install";
-            detail.Text = Setup.Installed ? "Your settings stay as they are." : "Only for your account. It starts when you sign in, and you can turn that off.";
+            detail.Text = Setup.Installed ? "I'll keep your settings." : "Only for your account. I start when you sign in. You can turn that off.";
             ((Button)window.FindName("Close")).Click += (s, a) => window.Close();
             go.Click += async (s, a) =>
             {

@@ -3,53 +3,73 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Zapkin" SizeToContent="WidthAndHeight" WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="CanMinimize" Background="#0C0C0C" Foreground="#FFFFFF"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="15" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="48" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+    <WindowChrome CaptionHeight="44" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
   </WindowChrome.WindowChrome>
 
   <Window.Resources><!--STYLES--></Window.Resources>
 
-  <StackPanel x:Name="Page" Width="440" Background="#0C0C0C">
-    <StackPanel Height="48" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,6,0">
-      <Button x:Name="Minimize" Style="{StaticResource TitleButton}" AutomationProperties.Name="Minimize" TabIndex="100"><Path Style="{StaticResource Sign}" Data="M1,6 H11"/></Button>
-      <Button x:Name="Close" Style="{StaticResource TitleButton}" AutomationProperties.Name="Close" IsCancel="True" TabIndex="101"><Path Style="{StaticResource Sign}" Data="M1,1 L11,11 M11,1 L1,11"/></Button>
-    </StackPanel>
+  <StackPanel x:Name="Page" Width="400" Background="#0C0C0C">
+    <DockPanel Height="44">
+      <Image x:Name="Logo" Width="20" Height="20" Margin="16,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Button x:Name="Close" DockPanel.Dock="Right" Style="{StaticResource TitleButton}" Height="36" Margin="0,0,4,0" AutomationProperties.Name="Close" IsCancel="True" TabIndex="101"><Path Style="{StaticResource Sign}" Data="M1,1 L11,11 M11,1 L1,11"/></Button>
+      <Button x:Name="Minimize" DockPanel.Dock="Right" Style="{StaticResource TitleButton}" Height="36" AutomationProperties.Name="Minimize" TabIndex="100"><Path Style="{StaticResource Sign}" Data="M1,6 H11"/></Button>
+      <TextBlock Text="Zapkin" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    </DockPanel>
 
-    <StackPanel Margin="32,0,32,32">
-      <DockPanel>
-        <Image x:Name="Character" DockPanel.Dock="Left" Margin="-2,0,18,0" VerticalAlignment="Center" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
-        <ToggleButton x:Name="Power" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Reminders"/>
-        <StackPanel VerticalAlignment="Center">
-          <TextBlock x:Name="Headline" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="26" FontWeight="SemiBold"/>
-          <TextBlock x:Name="Detail" Style="{StaticResource Note}" Margin="0,2,0,0"/>
+    <DockPanel Margin="28,16,28,0">
+      <Image x:Name="Character" DockPanel.Dock="Left" Margin="-2,0,14,0" VerticalAlignment="Center" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+      <ToggleButton x:Name="Power" DockPanel.Dock="Right" Style="{StaticResource Switch}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Reminders"/>
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock x:Name="Headline" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="22" FontWeight="SemiBold"/>
+        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+          <TextBlock x:Name="Detail" Style="{StaticResource Note}" MaxWidth="206" AutomationProperties.LiveSetting="Polite"/>
+          <Button x:Name="Undo" Content="Undo" Style="{StaticResource Word}" Margin="0,-8" VerticalAlignment="Center" Visibility="Collapsed"/>
         </StackPanel>
-      </DockPanel>
-
-      <TextBlock Text="Unplug at" Style="{StaticResource Heading}" Margin="0,32,0,4"/>
-      <StackPanel x:Name="UnplugRows"/>
-      <StackPanel x:Name="Limit" Margin="0,12,0,0" Visibility="Collapsed">
-        <TextBlock x:Name="LimitNote" Style="{StaticResource Note}" Margin="0,0,0,12"/>
-        <Button x:Name="UseLimit" Style="{StaticResource Wide}"/>
       </StackPanel>
+    </DockPanel>
 
-      <TextBlock Text="Plug in at" Style="{StaticResource Heading}" Margin="0,24,0,4"/>
-      <StackPanel x:Name="PlugInRows"/>
-
-      <TextBlock x:Name="PaceTitle" Style="{StaticResource Heading}" Margin="0,28,0,12"/>
-      <Border Background="{StaticResource Raised}" CornerRadius="14">
-        <Grid x:Name="Paces">
-          <Border x:Name="Pill" Background="#FFFFFF" CornerRadius="11" Margin="4" HorizontalAlignment="Left"><Border.RenderTransform><TranslateTransform/></Border.RenderTransform></Border>
+    <!-- Everything that rests while he is off duty -->
+    <StackPanel x:Name="Body" Margin="28">
+      <Border Background="#1A1A1A" CornerRadius="14">
+        <Grid x:Name="Tabs">
+          <Border x:Name="Pill" Background="#343434" CornerRadius="10" Margin="4" HorizontalAlignment="Left"><Border.RenderTransform><TranslateTransform/></Border.RenderTransform></Border>
           <UniformGrid Rows="1">
-            <RadioButton x:Name="Pace0" Content="Relaxed" GroupName="Pace" Style="{StaticResource Choice}"/>
-            <RadioButton x:Name="Pace1" Content="Steady" GroupName="Pace" Style="{StaticResource Choice}"/>
-            <RadioButton x:Name="Pace2" Content="Pushy" GroupName="Pace" Style="{StaticResource Choice}"/>
+            <RadioButton x:Name="Tab0" Content="Unplug" GroupName="Tab" Style="{StaticResource Choice}" IsChecked="True"/>
+            <RadioButton x:Name="Tab1" Content="Plug in" GroupName="Tab" Style="{StaticResource Choice}"/>
+            <RadioButton x:Name="Tab2" Content="Repeat" GroupName="Tab" Style="{StaticResource Choice}"/>
           </UniformGrid>
         </Grid>
       </Border>
-      <TextBlock x:Name="PaceNote" Style="{StaticResource Note}" Margin="0,10,0,0"/>
 
-      <Button x:Name="Preview" Content="Show a reminder" Style="{StaticResource Wide}" Margin="0,28,0,0"/>
+      <DockPanel Height="44" Margin="0,18,0,4">
+        <Button x:Name="Add" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Width="78" Margin="0,0,-14,0">
+          <StackPanel Orientation="Horizontal"><Path Style="{StaticResource Sign}" Data="M6,1 V11 M1,6 H11" Margin="0,1,9,0" VerticalAlignment="Center"/><TextBlock Text="Add"/></StackPanel>
+        </Button>
+        <TextBlock x:Name="Ask" Style="{StaticResource Heading}" FontSize="15" VerticalAlignment="Center"/>
+      </DockPanel>
+
+      <!-- Three rows high. More than that scrolls. -->
+      <ScrollViewer x:Name="List" Style="{StaticResource Scroll}" Height="168" Margin="-20,0,-20,0">
+        <StackPanel Margin="20,0,20,0">
+          <StackPanel x:Name="Rows0"/>
+          <StackPanel x:Name="Rows1" Visibility="Collapsed"/>
+          <StackPanel x:Name="Rows2" Visibility="Collapsed">
+            <RadioButton x:Name="Pace0" Content="Relaxed" Tag="First after 10 min, then every 15 to 30 min" GroupName="Pace" Style="{StaticResource Answer}"/>
+            <RadioButton x:Name="Pace1" Content="Steady" Tag="First after 2 min, then every 5 to 10 min" GroupName="Pace" Style="{StaticResource Answer}"/>
+            <RadioButton x:Name="Pace2" Content="Pushy" Tag="First after 1 min, then every 2 to 5 min" GroupName="Pace" Style="{StaticResource Answer}"/>
+          </StackPanel>
+          <Border x:Name="Limit" Background="#1A1A1A" CornerRadius="14" Padding="16,14,14,14" Margin="0,12,0,0" Visibility="Collapsed">
+            <DockPanel>
+              <Button x:Name="UseLimit" DockPanel.Dock="Right" Style="{StaticResource Wide}" Background="#FFFFFF" Foreground="#0C0C0C" BorderBrush="#000000" FontSize="14" Height="40" Width="88" Margin="14,0,0,0"/>
+              <TextBlock x:Name="LimitNote" Style="{StaticResource Note}" FontSize="13" Foreground="#D0D0D0" VerticalAlignment="Center"/>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Button x:Name="Preview" Content="Preview reminder" Style="{StaticResource Wide}" FontSize="14" Height="48" Margin="0,20,0,0"/>
     </StackPanel>
   </StackPanel>
 </Window>

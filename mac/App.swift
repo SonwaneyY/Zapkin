@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if place.hasPrefix("/Volumes/") || place.contains("/AppTranslocation/") {
             let alert = NSAlert()
             alert.messageText = "Move \(AppDelegate.name) to Applications first"
-            alert.informativeText = "Drag it into the Applications folder, then open it from there."
+            alert.informativeText = "I can't work from in here. Drag me into the Applications folder, then open me from there."
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
             NSApp.terminate(nil)
@@ -122,9 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func setOn(_ value: Bool) -> String {
         UserDefaults.standard.set(value, forKey: "On")
         let login = SMAppService.mainApp
-        if !value { try? login.unregister(); return "Off until you switch it on again" }
+        if !value { try? login.unregister(); return "I'm resting. No reminders." }
         try? login.register()
-        return login.status == .enabled ? "Starts when you sign in" : "To start at sign-in, allow it in System Settings > General > Login Items"
+        return login.status == .enabled ? "I'll start when you sign in" : "To start when you sign in, I need a yes in System Settings > General > Login Items"
     }
     func turn(_ value: Bool) -> String {
         let note = setOn(value)
@@ -132,9 +132,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return note
     }
     func use(_ latest: Levels) { latest.save(); levels = latest; reminder = Reminder() }
-    func preview(_ stage: Int) -> Bool {
+    func preview(_ stage: Int, _ percent: Int) -> Bool {
         if visit != nil { return false }
-        come(stage, [20, 10, 95, 100][min(stage, 3)], Battery.read()?.secondsLeft ?? -1, stage >= 3 ? 10 : 0) { _ in }
+        let left = Battery.read()?.secondsLeft ?? -1 // no estimate while plugged in, so the preview uses 40 minutes
+        come(stage, percent, left > 0 ? left : 2400, stage >= 3 ? 10 : 0, Stage.thanks(stage)) { _ in }
         return true
     }
 
@@ -178,14 +179,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let asked = reminder
         guard let stage = asked.step(battery.percent, battery.plugged, Date().timeIntervalSinceReferenceDate, levels) else { return }
-        come(stage, battery.percent, battery.secondsLeft, asked.snoozeMinutes(stage)) { ending in
-            asked.complete(stage, ending, battery.plugged, Date().timeIntervalSinceReferenceDate)
+        let thanks = Stage.thanks(stage)
+        come(stage, battery.percent, battery.secondsLeft, asked.snoozeMinutes(stage), thanks) { ending in
+            asked.complete(stage, ending, thanks, battery.plugged, Date().timeIntervalSinceReferenceDate)
         }
     }
 
-    private func come(_ stage: Int, _ percent: Int, _ secondsLeft: Int, _ snooze: Int, _ finished: @escaping (Ending) -> Void) {
-        come(Stage.line(stage, percent, secondsLeft), Stage.all[stage].mood, percent, Stage.all[stage].thanks,
-             snooze > 0 ? "I'll be back in \(snooze) minutes." : nil, finished)
+    private func come(_ stage: Int, _ percent: Int, _ secondsLeft: Int, _ snooze: Int, _ thanks: String, _ finished: @escaping (Ending) -> Void) {
+        come(Stage.line(stage, percent, secondsLeft), Stage.all[stage].mood, percent, thanks,
+             snooze > 0 ? Stage.snoozeLine(snooze) : nil, finished)
     }
     private func come(_ line: String, _ mood: Mood, _ percent: Int, _ thanks: String?, _ snooze: String?, _ finished: @escaping (Ending) -> Void) {
         NSSound(named: "Pop")?.play()

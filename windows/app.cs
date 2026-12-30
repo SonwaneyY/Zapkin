@@ -50,7 +50,7 @@ namespace Zapkin
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
         readonly ManualResetEvent stop = new ManualResetEvent(false);
         readonly NotifyIcon icon; readonly SynchronizationContext thread;
-        Settings settings; Reminder reminder = new Reminder(); Manager window; bool visiting, quitting;
+        Settings settings; Reminder reminder = new Reminder(); Manager window; bool visiting, quitting; string thankYou;
 
         public static Icon Icon(int size) { using (var file = Assembly.GetExecutingAssembly().GetManifestResourceStream("app.ico")) return new Icon(file, size, size); }
 
@@ -99,7 +99,11 @@ namespace Zapkin
 
         public void Switch(bool on) { Settings.On = on; Do(() => { if (quitting) return; if (on) Start(); else Pause(); }); }
         public void Use(Settings latest) { latest.Save(); Do(() => { settings = latest; reminder = new Reminder(); }); }
-        public void Preview(int stage) { Do(() => { if (!visiting) Visit(stage, new[] { 20, 10, 95, 100 }[Math.Min(stage, 3)], stage >= 3 ? 10 : 0); }); }
+        public void Preview(int stage, int percent)
+        {
+            int left = SystemInformation.PowerStatus.BatteryLifeRemaining; if (left <= 0) left = 2400; // Windows has no estimate while plugged in, so the preview uses 40 minutes
+            Do(() => { if (!visiting) Visit(stage, percent, stage >= 3 ? 10 : 0, left); });
+        }
 
         void OpenWindow()
         {
@@ -128,7 +132,7 @@ namespace Zapkin
                     string thanks = reminder.TakeThanks(battery);
                     if (thanks != null) Visit(thanks, "happy", battery.Percent, null, null);
                     var asked = reminder; int stage = quitting || !icon.Visible ? -1 : asked.Step(battery, DateTime.Now, settings);
-                    if (stage >= 0) { string result = Visit(stage, battery.Percent, asked.SnoozeMinutes(stage)); asked.Complete(stage, result, battery, DateTime.Now); }
+                    if (stage >= 0) { string result = Visit(stage, battery.Percent, asked.SnoozeMinutes(stage), SystemInformation.PowerStatus.BatteryLifeRemaining); asked.Complete(stage, result, thankYou, battery, DateTime.Now); }
                 }
             }
             finally
@@ -139,10 +143,10 @@ namespace Zapkin
             }
         }
 
-        string Visit(int stage, int percent, int snooze)
+        string Visit(int stage, int percent, int snooze, int secondsLeft)
         {
-            string line = Stage.LineFor(stage, percent, SystemInformation.PowerStatus.BatteryLifeRemaining);
-            return Visit(line, Stage.All[stage].Mood, percent, Stage.All[stage].Thanks, snooze > 0 ? "I'll be back in " + snooze + " minutes." : null);
+            thankYou = Stage.ThanksFor(stage);
+            return Visit(Stage.LineFor(stage, percent, secondsLeft), Stage.All[stage].Mood, percent, thankYou, snooze > 0 ? Stage.SnoozeLine(snooze) : null);
         }
 
         // Shows Zapkin and returns how it ended: ignored, dismissed (clicked), done (charger changed) or stopped

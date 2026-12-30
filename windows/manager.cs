@@ -1,5 +1,6 @@
 // The settings window
 using System;
+using System.Collections.Generic;
 using Stream = System.IO.Stream;
 using StreamReader = System.IO.StreamReader;
 using System.Linq;
@@ -22,6 +23,8 @@ namespace Zapkin
     {
         static Stream Open(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
         static string Read(string name) { using (var text = new StreamReader(Open(name))) return text.ReadToEnd(); }
+        // The picture for the title bar, twice its size so it stays sharp when the display is scaled
+        public static ImageSource Logo() { return BitmapDecoder.Create(Open("app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.OrderBy(f => f.PixelWidth).First(f => f.PixelWidth >= 40); }
         public static Window Load(string name)
         {
             string page = Read(name).Replace("<!--STYLES-->", Read("styles.xaml"));
@@ -74,11 +77,15 @@ namespace Zapkin
     public class Manager
     {
         static readonly string[] Paces = { "10,15,20,30", "2,5,5,10", "1,2,2,5" }; // relaxed, steady, pushy
+        static readonly string[] Asks = { "Remind me to unplug at", "Remind me to plug in at", "Remind me again if I forget to unplug" };
+        static readonly int[][] Next = { new[] { 90, 80, 95, 85, 70, 100, 75, 60, 65, 55 }, new[] { 10, 30, 5, 15, 25, 20, 40, 35, 45, 50 } }; // what Add tries first
+        const int Most = 10;
 
         readonly App app; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew(); readonly ManualResetEvent ready = new ManualResetEvent(false);
         Dispatcher dispatcher; Window window; Portrait portrait; Settings settings;
-        TextBlock headline, detail; ToggleButton power; RadioButton[] pace; Border pill; readonly System.Collections.Generic.List<LevelRow> unplugRows = new System.Collections.Generic.List<LevelRow>(), plugInRows = new System.Collections.Generic.List<LevelRow>();
-        double saveAt = double.MaxValue, noteUntil; bool filling; int next, cap;
+        TextBlock headline, detail; ToggleButton power; Button undo, add; RadioButton[] tabs, pace; Border pill; ScrollViewer list; StackPanel body; StackPanel[] panels;
+        readonly List<LevelRow>[] rows = { new List<LevelRow>(), new List<LevelRow>() }; // unplug at, plug in at
+        double saveAt = double.MaxValue, noteUntil; bool filling; int tab, cap, undoTab; int[] before; readonly int[] shows = new int[3];
 
         // Opens the window on its own thread, so a visit on the desktop never slows it down
         public Manager(App app, Action closed)
@@ -102,92 +109,142 @@ namespace Zapkin
         void Open()
         {
             dispatcher = Dispatcher.CurrentDispatcher; settings = Settings.Load(); window = Look.Load("manager.xaml"); portrait = new Portrait(window, Find<Image>("Character"));
-            headline = Find<TextBlock>("Headline"); detail = Find<TextBlock>("Detail"); power = Find<ToggleButton>("Power");
-            pace = Enumerable.Range(0, 3).Select(i => Find<RadioButton>("Pace" + i)).ToArray();
+            headline = Find<TextBlock>("Headline"); detail = Find<TextBlock>("Detail"); power = Find<ToggleButton>("Power"); undo = Find<Button>("Undo"); add = Find<Button>("Add");
+            body = Find<StackPanel>("Body"); list = Find<ScrollViewer>("List"); pill = Find<Border>("Pill"); Find<Image>("Logo").Source = Look.Logo();
+            tabs = Enumerable.Range(0, 3).Select(i => Find<RadioButton>("Tab" + i)).ToArray(); pace = Enumerable.Range(0, 3).Select(i => Find<RadioButton>("Pace" + i)).ToArray();
+            panels = Enumerable.Range(0, 3).Select(i => Find<StackPanel>("Rows" + i)).ToArray();
 
-            for (int i = 0; i < settings.UnplugAt.Length; i++) AddRow(unplugRows, "UnplugRows", s => s.UnplugAt, i, "Unplug");
-            for (int i = 0; i < settings.PlugInAt.Length; i++) AddRow(plugInRows, "PlugInRows", s => s.PlugInAt, i, "Plug in");
-            pill = Find<Border>("Pill"); Find<Grid>("Paces").SizeChanged += (s, a) => MovePill(false);
-            foreach (var choice in pace)
+            Fill(0, settings.UnplugAt); Fill(1, settings.PlugInAt);
+            for (int i = 0; i < 3; i++) pace[i].IsChecked = Paces[i] == string.Join(",", settings.RepeatMinutes);
+            Find<Grid>("Tabs").SizeChanged += (s, a) => MovePill(false);
+            for (int i = 0; i < 3; i++)
             {
-                var minutes = Paces[Array.IndexOf(pace, choice)];
-                choice.Checked += (s, a) => { if (!filling) Change(settings.UnplugAt, minutes.Split(',').Select(int.Parse).ToArray(), settings.PlugInAt); };
+                int at = i; tabs[i].Checked += (s, a) => ShowTab(at);
+                pace[i].Checked += (s, a) => Change(Paces[at].Split(',').Select(int.Parse).ToArray());
             }
             power.Checked += (s, a) => Switch(true); power.Unchecked += (s, a) => Switch(false);
-            Find<Button>("UseLimit").Click += (s, a) => Change(new[] { cap - 5, cap }, settings.RepeatMinutes, settings.PlugInAt);
-            Find<Button>("Preview").Click += (s, a) => { app.Preview(next); next = (next + 1) % Stage.All.Length; }; // each click shows the next reminder in order
+            add.Click += (s, a) => Add(); undo.Click += (s, a) => Undo();
+            Find<Button>("UseLimit").Click += (s, a) => { Keep(0); Fill(0, new[] { cap }); Note(cap + "% it is.", 6); Change(settings.RepeatMinutes); };
+            Find<Button>("Preview").Click += (s, a) => Preview();
             Find<Button>("Close").Click += (s, a) => window.Close();
             Find<Button>("Minimize").Click += (s, a) => window.WindowState = WindowState.Minimized;
             window.MouseDown += (s, a) => Keyboard.ClearFocus(); // a click beside the box is the end of typing
-            window.Closing += (s, a) => { foreach (var row in unplugRows.Concat(plugInRows)) row.Take(); if (saveAt < double.MaxValue) Save(); };
+            window.Closing += (s, a) => { foreach (var row in rows[0].Concat(rows[1]).ToArray()) row.Take(); if (saveAt < double.MaxValue) Save(); };
             window.ContentRendered += (s, a) => { window.Activate(); ready.Set(); };
 
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.5) };
             timer.Tick += (s, a) => { if (clock.Elapsed.TotalSeconds >= saveAt) Save(); Refresh(); };
             timer.Start(); window.Closed += (s, a) => timer.Stop();
-            ShowSettings(); Refresh();
+            ShowTab(0); Refresh();
         }
 
-        void Note(string text, double seconds) { detail.Text = text; noteUntil = clock.Elapsed.TotalSeconds + seconds; }
+        // A line beside him for a while. While there is something to undo, it stays.
+        void Note(string text, double seconds) { detail.Text = text; noteUntil = clock.Elapsed.TotalSeconds + seconds; undo.Visibility = before != null ? Visibility.Visible : Visibility.Collapsed; }
 
         void Switch(bool on)
         {
-            if (filling) return;
-            try { app.Switch(on); if (on) Note("Starts when you sign in", 3); }
+            if (filling) return; before = null; noteUntil = 0;
+            try { app.Switch(on); if (on) Note("I'll start when you sign in", 3); }
             catch (Exception e) { Note(e.Message, 6); }
             Refresh();
         }
 
+        // --- Tabs ---
+
+        void ShowTab(int now)
+        {
+            tab = now; for (int i = 0; i < 3; i++) panels[i].Visibility = i == tab ? Visibility.Visible : Visibility.Collapsed;
+            Find<TextBlock>("Ask").Text = Asks[tab]; list.ScrollToTop(); MovePill(true); Refresh();
+        }
+        // The pill slides under the chosen tab
+        void MovePill(bool glide)
+        {
+            double third = Find<Grid>("Tabs").ActualWidth / 3; if (third < 9) return;
+            pill.Width = third - 8; var move = (TranslateTransform)pill.RenderTransform;
+            var time = TimeSpan.FromSeconds(glide && SystemParameters.ClientAreaAnimation ? 0.26 : 0);
+            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(third * tab, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        }
+        // Each click shows the next reminder of the tab that is open
+        void Preview()
+        {
+            var all = tab == 0 ? settings.UnplugAt.Select(n => new[] { settings.UnplugStage(n), n }).ToArray() : tab == 1 ? settings.PlugInAt.Select(n => new[] { settings.PlugInStage(n), n }).ToArray()
+                : Enumerable.Range(4, Stage.All.Length - 4).Select(n => new[] { n, settings.UnplugAt.Last() }).ToArray();
+            var one = all[shows[tab]++ % all.Length]; app.Preview(one[0], one[1]);
+        }
+
         // --- Levels ---
 
-        void ShowSettings()
+        int[] Levels(int of) { return rows[of].Select(r => r.Level).ToArray(); }
+
+        void Fill(int of, int[] levels)
         {
-            for (int i = 0; i < unplugRows.Count && i < settings.UnplugAt.Length; i++) unplugRows[i].Show(settings.UnplugAt[i]);
-            for (int i = 0; i < plugInRows.Count && i < settings.PlugInAt.Length; i++) plugInRows[i].Show(settings.PlugInAt[i]);
-            filling = true;
-            var minutes = settings.RepeatMinutes; for (int i = 0; i < 3; i++) pace[i].IsChecked = Paces[i] == string.Join(",", minutes);
-            filling = false; MovePill(true);
-            Find<TextBlock>("PaceTitle").Text = "If I stay plugged in at " + settings.UnplugAt.Last() + "%";
-            Find<TextBlock>("PaceNote").Text = "Again after " + string.Join(", ", minutes) + " minutes, then every " + minutes.Last() + ".";
+            rows[of].Clear(); panels[of].Children.Clear();
+            foreach (int level in levels) rows[of].Add(Row(of, level, levels));
+            Sort(of);
         }
-        void Change(int[] unplugAt, int[] repeatMinutes, int[] plugInAt)
+        LevelRow Row(int of, int level, int[] all)
         {
-            try { settings = new Settings(unplugAt, repeatMinutes, plugInAt); } catch (ArgumentException) { return; }
+            // Short lines are easier to aim on: the top half for unplugging, the bottom half for plugging in, unless a saved level lies outside
+            int lowest = of == 0 ? Math.Min(50, all.Min()) : 1, highest = of == 0 ? 100 : Math.Max(50, all.Max());
+            return new LevelRow(window, of == 0 ? "Unplug reminder" : "Plug in reminder", level, lowest, highest, Beside, (row, to) => Free(of, row, to),
+                row => { before = null; if (Unsorted(of)) dispatcher.BeginInvoke(new Action(() => Sort(of))); Change(settings.RepeatMinutes); }, row => Remove(of, row));
+        }
+        // As far as the levels beside it allow
+        int Beside(LevelRow row, int to)
+        {
+            var others = rows[0].Concat(rows[1]).Where(r => r != row).Select(r => r.Level).ToArray();
+            return Math.Max(others.Where(n => n < row.Level).DefaultIfEmpty(0).Max() + 1, Math.Min(others.Where(n => n > row.Level).DefaultIfEmpty(101).Min() - 1, to));
+        }
+        // The nearest number that is not taken, or 0. Unplug levels stay above the plug-in levels.
+        int Free(int of, LevelRow row, int to)
+        {
+            int low = of == 0 ? Levels(1).Max() + 1 : 1, high = of == 0 ? 100 : Levels(0).Min() - 1; var taken = rows[of].Where(r => r != row).Select(r => r.Level).ToArray();
+            return Enumerable.Range(low, Math.Max(0, high - low + 1)).Where(n => !taken.Contains(n)).OrderBy(n => Math.Abs(n - to)).DefaultIfEmpty(row == null ? 0 : row.Level).First();
+        }
+        bool Unsorted(int of) { var now = Levels(of); return !now.SequenceEqual(Order(of, now)); }
+        static IEnumerable<int> Order(int of, IEnumerable<int> levels) { return of == 0 ? levels.OrderBy(n => n) : levels.OrderByDescending(n => n); }
+        void Sort(int of)
+        {
+            var sorted = Order(of, Levels(of)).Select(n => rows[of].First(r => r.Level == n)).ToArray(); rows[of].Clear(); rows[of].AddRange(sorted);
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                sorted[i].Removable = sorted.Length > 1; var children = panels[of].Children;
+                if (i < children.Count && children[i] == sorted[i].View) continue;
+                children.Remove(sorted[i].View); children.Insert(i, sorted[i].View);
+            }
+        }
+
+        void Add()
+        {
+            if (tab > 1 || rows[tab].Count >= Most) return;
+            int level = Next[tab].FirstOrDefault(n => Free(tab, null, n) == n); if (level == 0) level = Free(tab, null, 50); if (level == 0) return;
+            before = null; var row = Row(tab, level, Levels(tab).Concat(new[] { level }).ToArray()); rows[tab].Add(row); Sort(tab); Change(settings.RepeatMinutes);
+            if (SystemParameters.ClientAreaAnimation) row.View.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.24)));
+            window.UpdateLayout(); row.Type();
+        }
+        void Remove(int of, LevelRow row)
+        {
+            if (rows[of].Count < 2) return; Keep(of); int at = rows[of].IndexOf(row);
+            rows[of].Remove(row); panels[of].Children.Remove(row.View); Sort(of); rows[of][Math.Min(at, rows[of].Count - 1)].Focus();
+            Note(row.Level + "% is gone.", 6); Change(settings.RepeatMinutes);
+        }
+        void Keep(int of) { before = Levels(of); undoTab = of; }
+        void Undo()
+        {
+            if (before == null) return; var back = before; before = null; noteUntil = 0;
+            tabs[undoTab].IsChecked = true; Fill(undoTab, back); Change(settings.RepeatMinutes);
+        }
+
+        void Change(int[] repeatMinutes)
+        {
+            try { settings = new Settings(Levels(0), repeatMinutes, Levels(1)); } catch (ArgumentException) { return; }
             saveAt = clock.Elapsed.TotalSeconds + 0.8; // once the moving stops
-            ShowSettings(); Refresh();
+            Refresh();
         }
         void Save()
         {
             saveAt = double.MaxValue;
-            try { app.Use(settings); Note("Saved", 2); } catch (Exception e) { Note("Could not save. " + e.Message, 6); }
-        }
-
-        void AddRow(System.Collections.Generic.List<LevelRow> rows, string panel, Func<Settings, int[]> list, int index, string about)
-        {
-            int[] all = list(settings); bool unplug = all == settings.UnplugAt; about += all.Length > 1 ? ", reminder " + (index + 1) : "";
-            // Short lines are easier to aim on: the top half for unplugging, the bottom half for plugging in, unless a saved level lies outside
-            int lowest = unplug ? Math.Min(50, all.Min()) : 1, highest = unplug ? 100 : Math.Max(50, all.Max());
-            Func<int, int> allowed = to =>
-            {
-                int now = list(settings)[index]; var others = settings.PlugInAt.Concat(settings.UnplugAt);
-                return Math.Max(others.Where(n => n < now).DefaultIfEmpty(0).Max() + 1, Math.Min(others.Where(n => n > now).DefaultIfEmpty(101).Min() - 1, to));
-            };
-            var row = new LevelRow(window, about, all[index], lowest, highest, allowed, to =>
-            {
-                int[] unplugAt = (int[])settings.UnplugAt.Clone(), plugInAt = (int[])settings.PlugInAt.Clone(); (unplug ? unplugAt : plugInAt)[index] = to;
-                Change(unplugAt, settings.RepeatMinutes, plugInAt);
-            });
-            rows.Add(row); Find<StackPanel>(panel).Children.Add(row.View);
-        }
-
-        // The white pill slides under the chosen pace
-        void MovePill(bool glide)
-        {
-            int chosen = Array.FindIndex(pace, p => p.IsChecked == true); double third = Find<Grid>("Paces").ActualWidth / 3; pill.Opacity = chosen < 0 ? 0 : 1;
-            if (chosen < 0 || third < 9) return;
-            pill.Width = third - 8; var move = (TranslateTransform)pill.RenderTransform;
-            var time = TimeSpan.FromSeconds(glide && SystemParameters.ClientAreaAnimation ? 0.26 : 0);
-            move.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(third * chosen, time) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            try { app.Use(settings); if (before == null) Note("Got it. Saved.", 2); } catch (Exception e) { Note("I couldn't save that. " + e.Message, 6); }
         }
 
         // --- What is going on ---
@@ -197,19 +254,25 @@ namespace Zapkin
             var battery = Battery.Read(); bool on = Settings.On;
             filling = true; power.IsChecked = on; filling = false;
             headline.Text = on ? "On watch" : "Off duty";
+            if (body.IsEnabled != on || body.Opacity == 1 != on)
+            {
+                body.IsEnabled = on; body.BeginAnimation(UIElement.OpacityProperty, null); body.Opacity = on ? 1 : 0.32;
+            }
             if (battery != null) portrait.Level = battery.Percent;
             portrait.Mood = !on ? "meh" : battery != null && !battery.Plugged && battery.Percent <= settings.PlugInAt[0] ? "worried" : "beam";
+            add.Visibility = tab < 2 ? Visibility.Visible : Visibility.Collapsed; add.IsEnabled = tab < 2 && rows[tab].Count < Most; add.Opacity = tab < 2 && rows[tab].Count >= Most ? 0.4 : 1;
 
             // Some laptops stop charging early, so the first unplug level would never come
             bool held = battery != null && battery.Plugged && !battery.Charging && battery.Percent >= 50 && battery.Percent < settings.UnplugAt[0];
-            Find<StackPanel>("Limit").Visibility = held ? Visibility.Visible : Visibility.Collapsed;
+            Find<Border>("Limit").Visibility = held && tab == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (held)
             {
-                cap = battery.Percent / 5 * 5; Find<TextBlock>("LimitNote").Text = "Your laptop stops at " + battery.Percent + "%, so he would never come up.";
-                Find<Button>("UseLimit").Content = "Use " + (cap - 5) + "% and " + cap + "%";
+                cap = battery.Percent / 5 * 5; Find<TextBlock>("LimitNote").Text = "Your laptop stops charging at " + battery.Percent + "%, so I'd never show up.";
+                Find<Button>("UseLimit").Content = "Use " + cap + "%";
             }
             if (clock.Elapsed.TotalSeconds < noteUntil) return;
-            detail.Text = battery == null ? "No battery found" : battery.Percent + "%, " + (battery.Plugged ? "plugged in" : "on battery");
+            before = null; undo.Visibility = Visibility.Collapsed;
+            detail.Text = !on ? "I'm resting. No reminders." : battery == null ? "No battery in here. Awkward." : battery.Percent + "%, " + (battery.Plugged ? "plugged in" : "on battery");
         }
     }
 }

@@ -80,14 +80,14 @@
 <script>
   // Every reminder in order. After 100% they keep coming, after 2, 5, 5 and 10 more minutes, and get firmer. The last one repeats every 10.
   const STAGES = [
-    { id: '20', level: 20, mood: 'meh', name: '20%', feel: 'Unimpressed', line: "About 10 minutes left on this charge.", thanks: 'Nice one. Thanks, buddy.' },
-    { id: '10', level: 10, mood: 'worried', name: '10%', feel: 'Worried', line: 'This is it. Time to plug me in.', thanks: 'Great save. I owe you one.' },
-    { id: '95', level: 95, mood: 'beam', name: '95%', feel: 'Beaming', line: 'Almost there, buddy.', thanks: 'Nice timing, buddy.' },
-    { id: '100', level: 100, mood: 'bliss', name: '100%', feel: 'Blissful', line: 'Fully charged. Unplug now.', thanks: "Great job. We're good to go." },
-    { id: 'over2', level: 100, mood: 'meh', name: '2 min over', feel: 'Unimpressed', line: "I'm full, buddy. You can unplug me.", thanks: 'There we go. Thanks, buddy.' },
-    { id: 'over7', level: 100, mood: 'worried', name: '7 min over', feel: 'Worried', line: "I've been full for a while. Please unplug me.", thanks: 'Much better. Nice one.' },
-    { id: 'over12', level: 100, mood: 'cross', name: '12 min over', feel: 'Annoyed', line: 'This is wearing me out. Unplug me.', thanks: 'Good call. No hard feelings.' },
-    { id: 'over22', level: 100, mood: 'panic', name: '22 min over', feel: 'Panicking', line: "You're shortening my life. Unplug me now.", thanks: 'Phew. Thanks for coming back, buddy.' },
+    { id: '20', level: 20, mood: 'meh', name: '20%', feel: 'Unimpressed', line: "About 40 minutes left. No pressure.", thanks: "Oh, that's the good stuff." },
+    { id: '10', level: 10, mood: 'worried', name: '10%', feel: 'Worried', line: "This is it. Time to plug me in.", thanks: "Great save. I owe you one." },
+    { id: '95', level: 95, mood: 'beam', name: '95%', feel: 'Beaming', line: "Almost there, buddy.", thanks: "Nice timing." },
+    { id: '100', level: 100, mood: 'bliss', name: '100%', feel: 'Blissful', line: "I'm full. You can pull the plug.", thanks: "Great job. We're good to go." },
+    { id: 'over2', level: 100, mood: 'meh', name: '2 min over', feel: 'Unimpressed', line: "Still full over here. Just saying.", thanks: "There we go." },
+    { id: 'over7', level: 100, mood: 'worried', name: '7 min over', feel: 'Worried', line: "I can't eat another bite. Unplug me.", thanks: "Much better. I can breathe." },
+    { id: 'over12', level: 100, mood: 'cross', name: '12 min over', feel: 'Annoyed', line: "I'm aging as we speak. Unplug me.", thanks: "Good call. No hard feelings." },
+    { id: 'over22', level: 100, mood: 'panic', name: '22 min over', feel: 'Panicking', line: "You're shortening my life. Unplug me now.", thanks: "Phew. I was writing my will." },
   ];
   const $ = (s) => document.querySelector(s), desk = $('.desk'), say = $('.say'), cell = $('.cell'), actor = $('#actor'), go = $('.go'), hit = $('.hit');
   const state = { os: 'windows', wall: 'dark', stage: '20' }, SIZE = 1.5, { TALL, ROPE } = Zapkin;
@@ -121,7 +121,7 @@
   const show = new Zapkin.Show({
     say: () => speak(stage().line),
     ack: () => { speak(stage().thanks); glow.stop(); snoozes = 0; label(); },
-    slain: dismiss, cut: () => { if (wait) speak(`I'll be back in ${wait} minutes.`); },
+    slain: dismiss, cut: () => { if (wait) speak(`${wait <= 10 ? 'Rude.' : wait <= 20 ? 'Again?' : 'I felt that one.'} Back in ${wait} minutes.`); },
     hush: () => { say.classList.remove('open'); label(); },
     bump: () => { cell.classList.remove('bump'); void cell.offsetWidth; cell.classList.add('bump'); }, done: label,
   });
