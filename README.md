@@ -56,12 +56,13 @@ If your laptop is set to stop charging early, at 80% for example, set the unplug
 
 ## What's in the repo
 
-| Folder | What it holds |
+| Path | What it holds |
 |---|---|
 | [`windows`](windows) | The Windows app, in C# and WPF. The app and its installer are the same file. |
 | [`mac`](mac) | The Mac app, in Swift with AppKit and SwiftUI. |
 | [`design`](design) | The character and all his reminders as a web page. Open `zapkin.html` in a browser to play with them. The scripts for the promo films are here too. |
 | [`docs`](docs) | The pictures in this README. |
+| [`index.html`](index.html) | The website, at [sonwaneyy.github.io/Zapkin](https://sonwaneyy.github.io/Zapkin/). |
 | [`.github/workflows`](.github/workflows) | The build that runs on GitHub. |
 
 The rules for when he speaks and what he says are in [`windows/reminder.cs`](windows/reminder.cs) and [`mac/Reminder.swift`](mac/Reminder.swift). The two files follow the same rules, so a change in one needs the same change in the other.
@@ -97,4 +98,4 @@ Found a bug or have an idea? [Open an issue](https://github.com/SonwaneyY/Zapkin
 
 ## License
 
-[MIT](LICENSE). You can use, change and share the code, also commercially, as long as you keep the copyright notice.
+[MIT](LICENSE). You can use, change and share the code, also commercially, as long as you keep the copyright notice. The website's font, [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk), has its own license, the [SIL Open Font License](https://scripts.sil.org/OFL).

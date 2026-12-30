@@ -120,7 +120,7 @@
       const slide = calm ? 0 : 9 * span(e, 0.45, 1.15) ** 2, left = 1 - inOut(span(e, 1.05, 1.6));
       if (e < 0.45 || calm) { g.globalAlpha = left; draw(g, body); g.globalAlpha = 1; }
       else if (left > 0) for (const half of [1, -1]) {
-        const c = document.createElement('canvas'), k = 6; c.width = c.height = 80 * k; const h = c.getContext('2d'); h.scale(k, k); h.translate(40, 60); // each half fades as one piece
+        const c = document.createElement('canvas'), k = this.sharp || 6; c.width = c.height = 80 * k; const h = c.getContext('2d'); h.scale(k, k); h.translate(40, 60); // each half fades as one piece
         h.beginPath(); h.moveTo(-40, line(-40)); h.lineTo(40, line(40)); h.lineTo(40, half * 90); h.lineTo(-40, half * 90); h.clip(); draw(h, body);
         g.save(); g.globalAlpha = left; if (half < 0) g.translate(-slide, slide * LEAN); g.drawImage(c, -40, -60, 80, 80); g.restore();
       }
@@ -131,5 +131,5 @@
       for (const [w, color] of [[2.1, CAP], [1.3, '#ffffff']]) { g.fillStyle = color; g.beginPath(); for (let i = 0; i <= 24; i++) g.lineTo(...edge(i / 24, -w)); for (let i = 24; i >= 0; i--) g.lineTo(...edge(i / 24, w)); g.fill(); }
     }
   }
-  window.Zapkin = { draw, idle, Show, TALL, ROPE };
+  window.Zapkin = { draw, eye, idle, Show, TALL, ROPE };
 })();

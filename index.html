@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Zapkin: a tiny battery app for your laptop</title>
+<meta name="description" content="A tiny battery app that reminds you to unplug your charger, and to plug it back in. Free for Windows and Mac.">
+<meta property="og:title" content="Zapkin: a tiny battery app for your laptop"><meta property="og:description" content="It reminds you to unplug your charger, and to plug it back in. Free for Windows and Mac."><meta property="og:image" content="https://raw.githubusercontent.com/SonwaneyY/Zapkin/main/docs/zapkin.png"><meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#130a1c">
+<link rel="icon" href="design/logo.png"><link rel="preload" href="design/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow-x: clip; }
+a { color: inherit; text-underline-offset: 4px; }
+button { font: inherit; color: inherit; }
+:root { --ease: cubic-bezier(.23, 1, .32, 1); }
+.get { display: flex; flex-wrap: wrap; gap: 12px; }
+.get a { display: inline-flex; align-items: center; justify-content: center; gap: 11px; min-height: 54px; padding: 0 24px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: transform .16s var(--ease), background-color .2s, color .2s; }
+.get a:active { transform: scale(.97); }
+.on-mac .get a:last-child { order: -1; }
+@media (max-width: 520px) { .long { display: none; } .get a { flex: 1 1 0; min-height: 50px; padding: 0 12px; } }
+@font-face { font-family: Face; src: url(design/familjen-grotesk.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+
+body { height: 100vh; height: 100dvh; background: #130a1c; color: #fff6e6; font: 500 18px/1.45 Face, sans-serif; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.gone { grid-area: 1 / 1; display: grid; place-items: center; font-weight: 700; font-size: clamp(28px, 5vw, 64px); letter-spacing: -.03em; opacity: 0; } .cut .gone { opacity: 1; transition: opacity .3s .5s; }
+.him { grid-area: 1 / 1; position: relative; width: var(--w); margin: 14px auto 0; transition: transform .7s var(--ease); } .him.away { visibility: hidden; } .him.below { transform: translateY(105%); transition: none; }
+.cap { position: absolute; top: 0; width: 28.7%; height: 84px; border-radius: 16px 16px 0 0; background: #a88be0; color: #24122e; padding: 11px 20px; } .cap:first-child { left: 11.7%; } .cap:nth-child(2) { right: 11.7%; text-align: right; }
+.cap { font-weight: 600; font-size: 16px; white-space: nowrap; }
+:root { --foot: clamp(108px, 16vh, 148px); --w: min(1200px, 100vw - 28px); --side: clamp(22px, calc(var(--w) * .055), 66px); }
+.body { position: absolute; inset: 48px 0 0; border-radius: clamp(36px, 8vw, 72px) clamp(36px, 8vw, 72px) 0 0; background: #7a4fc0; overflow: hidden; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.body canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.layer { position: absolute; left: var(--side); right: var(--side); bottom: 0; } .dark { color: #24122e; }
+.clip { position: absolute; inset: 0; pointer-events: none; }
+.line { margin: 0 auto clamp(30px, 6.5vh, 64px); max-width: 15em; text-align: center; font-weight: 700; font-size: clamp(32px, min(calc(var(--w) * .084), 8vh), 74px); line-height: .98; letter-spacing: -.04em; text-wrap: balance; }
+.about { height: var(--foot); display: flex; flex-direction: column; justify-content: center; } h1, .h1 { margin: 0; font-weight: 700; font-size: 26px; line-height: 1.1; letter-spacing: -.025em; }
+.what { margin: 4px 0 0; max-width: 34em; font-size: 17px; line-height: 1.35; font-weight: 500; text-wrap: balance; }
+.foot { position: absolute; right: var(--side); bottom: 0; height: var(--foot); display: flex; align-items: center; } .foot .get { flex-wrap: nowrap; gap: 10px; }
+.get a { min-height: 46px; padding: 0 18px; font-size: 16px; background: #24122e; color: #fff6e6; border-radius: 12px; } @media (hover: hover) { .get a:hover { background: #3b2149; } }
+:focus-visible { outline: 2px solid #24122e; outline-offset: 3px; border-radius: 6px; }
+.hint { position: absolute; right: 24px; top: 30%; writing-mode: vertical-rl; transform: rotate(180deg) translateY(50%); font-size: 15px; pointer-events: none; }
+input { position: absolute; opacity: 0; pointer-events: none; } .body:has(input:focus-visible) .hint { text-decoration: underline; text-underline-offset: 5px; }
+.half { position: fixed; pointer-events: none; } .half .him { position: absolute; inset: 0; width: auto; transition: none; }
+.half.top { animation: slip 1.5s .25s cubic-bezier(.6, 0, .9, .5) forwards; } .half.low { animation: fade .5s 1.2s forwards; }
+@keyframes slip { 70% { opacity: 1; } to { transform: translate(-26%, 5.7%); opacity: 0; } } @keyframes fade { to { opacity: 0; } }
+.blade { position: fixed; overflow: visible; pointer-events: none; fill: #fff; animation: blade .28s ease-out forwards; } @keyframes blade { from { clip-path: inset(0 -20% 0 120%); } 50% { clip-path: inset(0 -20%); } to { clip-path: inset(0 120% 0 -20%); } }
+@media (max-width: 1080px) and (min-width: 761px) { .what { max-width: 23em; } }
+@media (max-width: 760px) { .cap .long { display: none; } .hint { right: 8px; font-size: 14px; } }
+@media (max-width: 760px) and (min-height: 461px) { :root { --foot: 194px; } .about { justify-content: flex-start; padding-top: 30px; } .foot { left: var(--side); height: auto; bottom: 26px; } .foot .get { width: 100%; } h1, .h1 { font-size: 24px; } .what { font-size: 16px; } }
+@media (max-width: 520px) { .cap { padding: 11px 14px; } .foot .get a { min-height: 48px; } }
+@media (max-height: 460px) { :root { --foot: 84px; } .long, .hint { display: none; } h1, .h1 { font-size: 22px; } .what { font-size: 15px; margin-top: 2px; } .line { font-size: 28px; margin-bottom: 24px; } }
+@media (prefers-reduced-motion: reduce) { .half.top { animation: fade .3s forwards; } .blade { display: none; } }
+</style></head>
+<body>
+<div class="gone" aria-hidden="true"></div>
+<div class="him"><div class="cap">Free<span class="long"> for Windows and Mac</span></div><div class="cap"></div>
+<main class="body"><canvas aria-hidden="true"></canvas><div class="clip pale"><span class="hint"></span><div class="layer"><p class="line" role="status"></p><div class="about"><h1>Zapkin</h1><p class="what">A tiny battery app that reminds you to unplug your charger, and to plug it back in.</p></div></div></div><div class="clip dark" aria-hidden="true"><span class="hint"></span><div class="layer ink"><p class="line"></p><div class="about"><p class="h1">Zapkin</p><p class="what">A tiny battery app that reminds you to unplug your charger, and to plug it back in.</p></div></div></div>
+<input type="range" min="1" max="100" value="20" aria-label="Battery level"><footer class="foot"><div class="get"><a href="https://github.com/SonwaneyY/Zapkin/releases/latest/download/Zapkin-Setup.exe" aria-label="Download for Windows"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M0 0h11.4v11.4H0zM12.6 0H24v11.4H12.6zM0 12.6h11.4V24H0zM12.6 12.6H24V24H12.6z"/></svg><span><span class="long">Download for </span>Windows</span></a><a href="https://github.com/SonwaneyY/Zapkin/releases/latest/download/Zapkin.dmg" aria-label="Download for Mac"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><span class="long">Download for </span>Mac</span></a></div></footer></main></div>
+<script src="design/zapkin.js"></script>
+<script>
+// Zapkin's behavior, shared by every direction: when he comes up, what he says, how he looks, and the sword.
+(() => {
+  const LOW = { mood: 'meh', lines: ['No pressure.', "I've had worse.", 'Seen the charger?'], thanks: ["Oh, that's the good stuff.", 'Finally, dinner.', 'Nice one. I was starving.'] };
+  const VERY_LOW = { mood: 'worried', lines: ['This is it. Time to plug me in.', 'I can see the light. Plug me in.'], thanks: ['Great save. I owe you one.', "I knew you'd come. Mostly."] };
+  const FULL = [
+    { mood: 'bliss', lines: ["I'm full. You can pull the plug.", 'That was lovely. Unplug me, please.'], thanks: ["Great job. We're good to go.", "Right on time. I'm impressed."] },
+    { after: 2, mood: 'meh', lines: ['Still full over here. Just saying.', "You forgot about me, didn't you?"], thanks: ['There we go.', "I'll pretend that was quick."] },
+    { after: 7, mood: 'worried', lines: ["I can't eat another bite. Unplug me.", "I'm going to pop. Please unplug me."], thanks: ['Much better. I can breathe.', "I'll skip dinner tonight."] },
+    { after: 12, mood: 'cross', lines: ["I'm aging as we speak. Unplug me.", 'We talked about this. Unplug me.'], thanks: ['Good call. No hard feelings.', 'Apology accepted.'] },
+    { after: 22, mood: 'panic', lines: ["You're shortening my life. Unplug me now.", "Tell the charger it's over. Unplug me now."], thanks: ['Phew. I was writing my will.', 'My life flashed by. It was mostly cables.'] },
+  ];
+  const last = new Map(), pick = (list) => { const old = last.get(list), left = list.filter((l) => l !== old), l = last.has(list) ? left[Math.floor(Math.random() * left.length)] : list[0]; last.set(list, l); return l; };
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), PEEK = 11.6, HIDDEN = Zapkin.TALL + 3;
+  let mouse = null; for (const e of ['pointermove', 'pointerdown']) addEventListener(e, (p) => { mouse = [p.clientX, p.clientY]; });
+
+  // o.quiet: what he does when there is nothing to report ('peek', 'hide' or 'stand'). o.paint replaces the normal drawing.
+  class Him {
+    constructor(canvas, o) {
+      Object.assign(this, { canvas, o, level: 20, shown: 20, y: HIDDEN, v: 0, to: o.quiet === 'stand' ? 0 : HIDDEN, slosh: 0, sv: 0, look: [0, 0], mood: 'idle', t: 1, hop: 9, cut: null, zone: null, step: 0, clicks: 0, timers: [], scale: 10, tail: '', open: false });
+      if (o.quiet === 'stand') this.y = 0;
+      this.blade = new Zapkin.Show({}); new ResizeObserver(() => this.size()).observe(canvas); this.size();
+      let then = performance.now(); const loop = (t) => { this.frame(Math.min(0.05, Math.max(0.001, (t - then) / 1000))); then = t; requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    }
+    size() { const c = this.canvas; this.dpr = Math.min(devicePixelRatio || 1, 2.5); this.W = c.clientWidth; this.H = c.clientHeight; c.width = this.W * this.dpr; c.height = this.H * this.dpr; this.scale = this.o.scale ? this.o.scale(this.W, this.H) : 10; this.blade.sharp = Math.ceil(this.scale * this.dpr); this.o.sized && this.o.sized(this); }
+    later(s, f) { this.timers.push(setTimeout(f, s * 1000)); } calm() { this.timers.forEach(clearTimeout); this.timers = []; }
+    say(text) { this.open = true; this.o.say(text, this); } hush() { this.open = false; this.o.hush && this.o.hush(this); }
+    get now() { return { low: LOW, verylow: VERY_LOW, full: FULL[this.step] }[this.zone]; }
+    get quietY() { return { peek: PEEK, hide: HIDDEN, stand: 0 }[this.o.quiet]; }
+    line() { return this.zone === 'low' ? `About ${Math.round(this.level) * 2} minutes left. ${this.tail}` : this.tail; }
+    rise() {
+      this.cut = null; this.mood = this.now.mood; this.to = 0; this.tail = pick(this.now.lines); this.say(this.line());
+      this.o.after && this.o.after(this.zone === 'full' ? this.now.after || 0 : 0);
+      if (this.zone === 'full' && this.step < FULL.length - 1) this.later(this.o.pace || 4.2, () => { this.step++; this.rise(); });
+    }
+    set(n) {
+      this.level = n; const next = n >= 100 ? 'full' : n <= 10 ? 'verylow' : n <= 20 ? 'low' : 'quiet';
+      if (next === this.zone) { if (next === 'low' && !this.cut && this.open) this.o.say(this.line(), this); return; }
+      const before = this.zone && this.zone !== 'quiet' ? this.now : null, saved = before && next === 'quiet' && !this.cut;
+      this.calm(); this.zone = next; if (saved) { this.mood = 'happy'; this.hop = 0; this.say(pick(before.thanks)); }
+      this.step = this.clicks = 0; this.o.after && this.o.after(0);
+      if (next === 'quiet') { const duck = () => { this.hush(); this.cut = null; this.mood = 'idle'; this.to = this.quietY; }; return saved ? this.later(1.9, duck) : duck(); }
+      if (this.cut) this.y = HIDDEN; this.rise();
+    }
+    slash() {
+      if (this.cut) return; this.calm(); this.clicks++; const full = this.zone === 'full', wait = 10 * this.clicks;
+      this.cut = { e: 0, mood: this.mood, look: this.look }; this.hush();
+      this.later(0.2, () => this.say((this.clicks === 1 ? 'Rude.' : this.clicks === 2 ? 'Again?' : 'I felt that one.') + (full ? ` Back in ${wait} minutes.` : '')));
+      this.later(2.4, () => { this.hush(); this.to = this.y = HIDDEN; this.v = 0; });
+      this.later(3.4, () => { this.o.back && this.o.back(); if (this.zone === 'quiet') { this.cut = null; this.mood = 'idle'; this.to = this.quietY; return; } if (full) this.step = Math.min(this.step + 1, FULL.length - 1); this.rise(); if (full && this.o.after) this.o.after(wait); });
+    }
+    frame(dt) {
+      this.t += dt; this.hop += dt; if (this.o.tick) this.o.tick(dt, this);
+      for (let i = 0; i < 4; i++) { const h = dt / 4; this.v += ((this.to - this.y) * 150 - this.v * 17) * h; this.y += this.v * h; this.sv += (-this.slosh * 90 - this.sv * 5) * h; this.slosh += this.sv * h; }
+      if (still.matches) { this.y = this.to; this.slosh = 0; }
+      const was = this.shown; this.shown += (this.level - this.shown) * (1 - Math.exp(-dt * 14)); this.sv += (this.shown - was) * 0.05; this.slosh = Math.max(-0.3, Math.min(0.3, this.slosh));
+      const r = this.canvas.getBoundingClientRect(), eyes = this.o.eyes ? this.o.eyes(this) : [this.W / 2, this.H - (16.2 - this.y) * this.scale]; let aim = [0, 0];
+      if (mouse) { const x = mouse[0] - r.left - eyes[0], y = mouse[1] - r.top - eyes[1], n = Math.hypot(x, y) || 1; if (n > 30) aim = [x / n, y / n]; }
+      this.look = this.look.map((v, i) => v + (aim[i] - v) * (1 - Math.exp(-dt * 11))); if (this.cut) this.cut.e += dt;
+      const g = this.canvas.getContext('2d'), k = this.dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.setTransform(k, 0, 0, k, 0, 0);
+      if (this.o.paint) return this.o.paint(g, this, dt); g.translate(this.W / 2, this.H); this.body(g);
+    }
+    // Draws him standing on 0,0
+    body(g) {
+      g.save(); g.scale(this.scale, this.scale); g.translate(0, this.y);
+      if (this.cut) { if (this.cut.e < 2.2) { Object.assign(this.blade, this.cut, { level: this.shown }); this.blade.slain(g); } }
+      else {
+        const p = Zapkin.idle(this.t, this.mood, still.matches);
+        if (this.hop < 0.8 && !still.matches) { const s = Math.abs(Math.sin(this.hop * 7.85)), fade = 1 - this.hop / 0.8; g.translate(0, -2.4 * s * fade); p.squeeze = 1 + 0.1 * (s - 0.5) * fade; }
+        Zapkin.draw(g, { ...p, slosh: (p.slosh || 0) + this.slosh, level: this.shown, mood: this.mood, look: this.look });
+      }
+      g.restore();
+    }
+  }
+  // A bubble that shrinks to its longest line, so wrapped text leaves no empty space
+  function bubble(el) {
+    return (text) => { el.textContent = text; el.style.width = ''; const w = document.createRange(); w.selectNodeContents(el); const k = el.getBoundingClientRect().width / el.offsetWidth || 1; el.style.width = Math.ceil(w.getBoundingClientRect().width / k + 2 * parseFloat(getComputedStyle(el).paddingLeft)) + 1 + 'px'; el.classList.add('open'); };
+  }
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) document.documentElement.classList.add('on-mac');
+  window.Him = Him; window.bubble = bubble; window.still = still;
+})();
+</script>
+<script>
+
+const $ = (s) => document.querySelector(s), all = (s) => document.querySelectorAll(s), root = $('.him'), body = $('.body'), slider = $('input'), titles = all('.him .line');
+const write = (t) => titles.forEach((h) => { h.textContent = t; }); let slope = 0, top0 = 0;
+// At 20% the charge is exactly the footer, so the plain words start on their own yellow ground
+const about = $('.about'), fillTop = (n, W, H) => { const low = H - about.offsetHeight; return n < 20 ? H + (low - H) * n / 20 : low + (H * .11 - low) * (n - 20) / 80; };
+const him = new Him($('canvas'), {
+  quiet: 'stand', say: (t) => { if (him && him.cut) $('.gone').textContent = t; else write(t); }, hush: () => { if (!him.cut) write("I'm fine. Carry on."); }, back: () => { if (him.zone === 'quiet') write("I'm fine. Carry on."); root.classList.remove('away'); document.body.classList.remove('cut'); root.classList.add('below'); void root.offsetWidth; root.classList.remove('below'); },
+  after: (m) => { all('.him .hint').forEach((h) => { h.textContent = m ? m + ' minutes later, still plugged in' : 'Drag up to charge me'; }); },
+  scale: (w, h) => Math.min(h * .048, w / 21), eyes: (o) => [o.W / 2, o.H * .28],
+  paint(g, o, dt) {
+    const { W, H, scale: s } = o, p = Zapkin.idle(o.t, o.mood, still.matches), tilt = Math.tan((o.slosh + (o.shown < 95 ? p.slosh || 0 : 0)) * .55), y = fillTop(o.shown, W, H), a = y - tilt * W / 2, b = y + tilt * W / 2;
+    const under = () => { g.beginPath(); g.moveTo(0, a); g.lineTo(W, b); g.lineTo(W, H); g.lineTo(0, H); g.closePath(); }, over = () => { g.beginPath(); g.moveTo(0, a); g.lineTo(W, b); g.lineTo(W, 0); g.lineTo(0, 0); g.closePath(); };
+    g.fillStyle = '#ffb431'; under(); g.fill();
+    const hop = o.hop < .8 ? -s * 1.2 * Math.abs(Math.sin(o.hop * 7.85)) * (1 - o.hop / .8) : 0;
+    for (const [clip, color] of o.mood === 'panic' ? [[null, '']] : [[over, '#fff6e6'], [under, '#24122e']]) for (const side of [-1, 1]) {
+      g.save(); if (clip) { clip(); g.clip(); } g.translate(W / 2 + (o.look[0] * 4.4 + side * 5.2 + (p.shift || 0)) * s, H * .28 + o.look[1] * .9 * s + hop); g.scale(s, s); g.fillStyle = g.strokeStyle = color; Zapkin.eye(g, o.mood, side, p.open === undefined ? 1 : p.open); g.restore();
+    }
+    const pct = (v) => (v / H * 100).toFixed(2) + '%'; $('.pale').style.clipPath = `polygon(0 0,100% 0,100% ${pct(b)},0 ${pct(a)})`; $('.dark').style.clipPath = `polygon(0 ${pct(a)},100% ${pct(b)},100% 100%,0 100%)`;
+  } });
+const set = (n) => { n = Math.max(1, Math.min(100, Math.round(n))); if (n === him.level && him.zone) return; slider.value = n; him.set(n); };
+// Click him and the whole page is cut in two
+function slash() {
+  if (him.cut) return; const halves = [['top', '0 0,100% 0,100% 44%,0 66%'], ['low', '0 66%,100% 44%,100% 100%,0 100%']].map(([c, shape]) => { const d = document.createElement('div'), copy = root.cloneNode(true), src = $('.him canvas'), to = copy.querySelector('canvas'); to.width = src.width; to.height = src.height; to.getContext('2d').drawImage(src, 0, 0); d.className = 'half ' + c; d.style.clipPath = `polygon(${shape})`; d.inert = true; d.append(copy); return d; });
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'blade'); svg.innerHTML = '<path d="M-18 70Q50 53.5 118 40Q50 56.5 -18 70"/>';
+  const at = root.getBoundingClientRect(); for (const el of [...halves, svg]) Object.assign(el.style, { left: at.left + 'px', top: at.top + 'px', width: at.width + 'px', height: at.height + 'px' });
+  document.body.append(...halves, svg); root.classList.add('away'); document.body.classList.add('cut'); him.slash(); setTimeout(() => { halves.forEach((h) => h.remove()); svg.remove(); }, 2300);
+}
+let from = null; body.addEventListener('pointerdown', (e) => { if (e.target.closest('a')) return; from = { y: e.clientY, l: him.level, moved: false }; body.setPointerCapture(e.pointerId); });
+body.addEventListener('pointermove', (e) => { if (!from) return; const d = from.y - e.clientY; if (Math.abs(d) > 6) from.moved = true; if (from.moved) set(from.l + d / him.H * 115); });
+body.addEventListener('pointerup', () => { if (from && !from.moved) slash(); from = null; }); body.addEventListener('pointercancel', () => { from = null; });
+slider.addEventListener('input', () => set(+slider.value)); him.set(20); 
+
+</script></body></html>
